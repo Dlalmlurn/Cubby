@@ -3,7 +3,9 @@ package cn.cubby.account;
 import cn.cubby.api.JApi;
 import cn.cubby.inbound.ParcelLedger;
 import cn.cubby.api.model.*;
+import cn.cubby.common.AllowedRoles;
 import cn.cubby.common.BusinessException;
+import jakarta.annotation.security.PermitAll;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import static cn.cubby.account.LoginSessions.Role.*;
+import static cn.cubby.common.AllowedRoles.Role.*;
 import static cn.cubby.common.ErrorCode.*;
 
 @RestController
@@ -46,16 +48,19 @@ public class AccountController implements JApi {
     }
 
     @Override
+    @PermitAll
     public ResponseEntity<Health> healthGet() {
         return ResponseEntity.ok(new Health().status("UP").time(OffsetDateTime.now(clock)));
     }
 
     @Override
+    @AllowedRoles({USER, OPERATOR})
     public ResponseEntity<StationGet200Response> stationGet() {
         return ResponseEntity.ok(new StationGet200Response(station));
     }
 
     @Override
+    @PermitAll
     public ResponseEntity<OperatorSessionsPost200Response> operatorSessionsPost(OperatorSessionsPostRequest request) {
         String workstation = request.getWorkstationId();
         if (workstation == null || workstation.isBlank() || !workstation.equals(workstation.strip())
@@ -82,6 +87,7 @@ public class AccountController implements JApi {
     }
 
     @Override
+    @PermitAll
     public ResponseEntity<DeviceSessionsPost200Response> deviceSessionsPost(DeviceSessionsPostRequest request) {
         var ticket = transactions.execute(status -> {
             var hashes = db.queryForList("""
@@ -95,6 +101,7 @@ public class AccountController implements JApi {
     }
 
     @Override
+    @PermitAll
     public ResponseEntity<VerificationCodesPost200Response> verificationCodesPost(VerificationCodesPostRequest request) {
         String userId = null;
         if ("REBIND".equals(request.getPurpose())) {
@@ -110,6 +117,7 @@ public class AccountController implements JApi {
     }
 
     @Override
+    @PermitAll
     public ResponseEntity<AccountSession> accountsPost(AccountsPostRequest request) {
         String name = request.getUserName() == null ? "" : request.getUserName().strip();
         if (name.codePointCount(0, name.length()) > 50)
@@ -119,11 +127,13 @@ public class AccountController implements JApi {
     }
 
     @Override
+    @PermitAll
     public ResponseEntity<AccountSession> sessionsPost(SessionsPostRequest request) {
         return ResponseEntity.ok(student(request.getMobile(), request.getCode(), false, null));
     }
 
     @Override
+    @AllowedRoles(USER)
     public ResponseEntity<MeParcelsGet200Response> meParcelsGet(Integer page, Integer pageSize, String status) {
         String id = SecurityContextHolder.getContext().getAuthentication().getName();
         return ResponseEntity.ok(ledger.mine(id, page, pageSize, status));

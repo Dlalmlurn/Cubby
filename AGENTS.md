@@ -7,3 +7,4 @@
 5. 修复须补一条回归测试，标注用例编号和 Bug 编号。PR 内作者自己编写、调通的失败测试不记 Bug。
 6. 评审开出的单经核实不成立时，附证据、打「误报」标签后关闭。
 7. 提交信息不加 AI 署名。
+8. 在每个控制器方法上声明 `@AllowedRoles(USER)` 或 `@AllowedRoles(value = {USER, OPERATOR}, deniedCode = SEND_FORBIDDEN, deniedMessage = "当前账户无权办理寄件业务！")`，角色取自 `AllowedRoles.Role`，仅健康检查和认证入口使用 `@PermitAll`，未声明权限的业务方法默认拒绝。

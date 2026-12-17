@@ -25,7 +25,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.AccessDeniedHandler;
 
 @Configuration
 @EnableMethodSecurity
@@ -34,24 +33,15 @@ class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http, ApiErrors errors) throws Exception {
         AuthenticationEntryPoint login = (req, res, ex) ->
                 errors.write(res, 401, ErrorCode.UNAUTHORIZED, "请重新登录！");
-        AccessDeniedHandler denied = (req, res, ex) -> {
-            if (req.getRequestURI().matches("/api/(inbound-photos|parcels(/pickup-suffix|/[^/]+/(label|shelving|inbound-photos/[^/]+))?)")) {
-                errors.write(res, 403, ErrorCode.STAFF_ONLY, "当前账户无权办理到件业务！");
-            } else errors.write(res, 403, ErrorCode.FORBIDDEN, "无操作权限");
-        };
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/verification-codes", "/api/accounts",
                                 "/api/sessions", "/api/operator-sessions", "/api/device-sessions").permitAll()
-                        .requestMatchers("/api/me", "/api/me/**").hasRole("USER")
-                        .requestMatchers(HttpMethod.POST, "/api/pickup-lookup", "/api/parcels/*/pickup-photo",
-                                "/api/pickups").hasAnyRole("DEVICE", "OPERATOR")
-                        .requestMatchers("/api/station").hasAnyRole("USER", "OPERATOR")
-                        .anyRequest().hasRole("OPERATOR"))
-                .exceptionHandling(e -> e.authenticationEntryPoint(login).accessDeniedHandler(denied))
-                .oauth2ResourceServer(s -> s.authenticationEntryPoint(login).accessDeniedHandler(denied)
+                        .anyRequest().authenticated())
+                .exceptionHandling(e -> e.authenticationEntryPoint(login))
+                .oauth2ResourceServer(s -> s.authenticationEntryPoint(login)
                         .jwt(j -> j.jwtAuthenticationConverter(jwt -> new JwtAuthenticationToken(jwt, List.of(
                                 new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role")))))))
                 .build();

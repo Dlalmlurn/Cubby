@@ -1,5 +1,6 @@
 package cn.cubby.account;
 
+import cn.cubby.common.AllowedRoles.Role;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -18,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LoginSessions implements OAuth2TokenValidator<Jwt> {
-    enum Role { USER, OPERATOR, DEVICE }
     record Ticket(UUID sid, Role role, String id, OffsetDateTime issued, OffsetDateTime expires) {}
 
     private final JdbcTemplate db;
