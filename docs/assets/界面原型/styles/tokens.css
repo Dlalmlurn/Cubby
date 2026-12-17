@@ -1,0 +1,278 @@
+/* ==========================================================================
+   杭电云驿 · 校园快递驿站管理系统
+   Design System Tokens — Industrial Engineering Art (工程风艺术风格)
+   ========================================================================== */
+
+:root {
+  /* 1. Shell & Substrate Surfaces */
+  --bg-topbar: #14181C;
+  --bg-topbar-border: #272E36;
+  --bg-topbar-elevated: #1E242B;
+  --ink-topbar: #F4F6F8;
+  --ink-topbar-muted: #B8C2CC;
+
+  --bg-canvas: #F2F3F0;
+  --bg-sidebar: #F7F8F6;
+  --bg-sheet: #FFFFFF;
+  --bg-tray: #EAECE8;
+  --bg-subtle: #F7F8F5;
+  --bg-hover: #EFEFE9;
+
+  /* 2. Structural Hairlines & Dividers */
+  --border-strong: #D9DDD8;
+  --border-subtle: #E7EAE6;
+  --border-input: #C9CEC7;
+  --border-dark: #2B333C;
+
+  /* 3. Ink Hierarchy (Verified WCAG AA >= 5.0:1) */
+  --ink-primary: #181C20;
+  --ink-secondary: #525B65;
+  --ink-tertiary: #636D78;
+
+  /* 4. Single Brand Accent: Engineering Safety Vermilion */
+  --accent: #C83E17;
+  --accent-hover: #AC3311;
+  --accent-active: #962C0E;
+  --accent-tint: #FBEDE8;
+  --accent-border: #F0C4B5;
+  --accent-ink-on: #FFFFFF;
+
+  /* 5. Operational Semantic Status Pastels */
+  --status-instock-bg: #E8F1F8;
+  --status-instock-ink: #1B5688;
+  --status-instock-border: #C5DCEF;
+
+  --status-verify-bg: #FDF3E1;
+  --status-verify-ink: #8A4F00;
+  --status-verify-border: #F2D8A7;
+
+  --status-dispatched-bg: #E9F4EC;
+  --status-dispatched-ink: #1F6B3A;
+  --status-dispatched-border: #C2E2CC;
+
+  --status-hazard-bg: #FDECEB;
+  --status-hazard-ink: #B42318;
+  --status-hazard-border: #F5C6C2;
+
+  --status-returned-bg: #EEF0F2;
+  --status-returned-ink: #4B5563;
+  --status-returned-border: #D7DCE1;
+
+  --status-online: #1F8A4D;
+
+  /* 6. Typography */
+  --font-sans: 'Space Grotesk', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'Consolas', monospace;
+
+  /* 7. Concentric Geometry & Radii (outer = inner + padding) */
+  --radius-tray: 10px;
+  --radius-core: 6px;
+  --radius-ctrl: 6px;
+  --radius-badge: 4px;
+
+  /* 8. Layered Transparent Shadows (Elevation without muddy gray borders) */
+  --shadow-sheet:
+    0 0 0 1px oklch(0 0 0 / 0.06),
+    0 1px 2px -1px oklch(0 0 0 / 0.06),
+    0 4px 12px 0 oklch(0 0 0 / 0.04);
+  --shadow-sheet-hover:
+    0 0 0 1px oklch(0 0 0 / 0.09),
+    0 2px 4px -1px oklch(0 0 0 / 0.07),
+    0 8px 20px 0 oklch(0 0 0 / 0.06);
+  --shadow-btn-primary:
+    0 1px 2px oklch(0 0 0 / 0.14),
+    0 4px 10px -2px oklch(0.51 0.18 32 / 0.28);
+  --shadow-btn-primary-hover:
+    0 2px 4px oklch(0 0 0 / 0.16),
+    0 6px 14px -2px oklch(0.51 0.18 32 / 0.34);
+  --shadow-drawer:
+    -8px 0 32px oklch(0 0 0 / 0.12),
+    0 0 0 1px oklch(0 0 0 / 0.06);
+  --shadow-modal:
+    0 20px 48px oklch(0 0 0 / 0.20),
+    0 0 0 1px oklch(0 0 0 / 0.08);
+  --shadow-toast:
+    0 8px 24px oklch(0 0 0 / 0.14),
+    0 0 0 1px oklch(0 0 0 / 0.08);
+
+  /* 9. Spacing & Layout Scale */
+  --topbar-height: 56px;
+  --sidebar-width: 236px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 10. Motion Curves & Interactive Pointer Variables */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 150ms;
+  --duration-ui: 200ms;
+  --duration-panel: 260ms;
+
+  --spot-x: -400px;
+  --spot-y: -400px;
+  --spot-opacity: 0;
+  --mag-x: 0px;
+  --mag-y: 0px;
+}
+
+/* ==========================================================================
+   Base Reset & Browser Surface Theming
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(24, 28, 32, 0.065) 1px, transparent 0);
+  background-size: 24px 24px;
+  caret-color: var(--accent);
+  overflow-x: clip;
+}
+
+::selection {
+  background-color: var(--accent-tint);
+  color: var(--accent-hover);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C9CEC8;
+  border-radius: 4px;
+  border: 2px solid var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A7AEA6;
+}
+
+/* Typography Polish */
+h1, h2, h3 {
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Accessible Keyboard Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tabular Numerals for Dynamic Telemetry & Coordinates */
+.tabular-nums,
+time,
+data,
+output {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Image Inset Hairline Outline (Craft Floor Rule) */
+.photo-frame {
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+/* Keystroke Pill */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+
+/* Reduced Motion Guarantee */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .custom-cursor,
+  .banner-glare {
+    display: none !important;
+  }
+
+  .banner-tray,
+  .banner-bg-img,
+  [data-magnetic] {
+    transform: none !important;
+  }
+}
