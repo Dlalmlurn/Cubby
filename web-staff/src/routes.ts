@@ -7,7 +7,7 @@ export const pages = [
   { path: '/pickup', title: '取件与出库登记' },
   { path: '/retention', title: '滞留提醒与超期' },
   { path: '/send-handle', title: '寄件办理与揽收' },
-  { path: '/exceptions', title: '异常件调查处理' },
+  { path: '/exceptions', title: '异常件调查处理', component: () => import('./pages/exception/Investigation.vue') },
   { path: '/returns', title: '拒收退件管理' },
   { path: '/base-data', title: '货架库位与资费' },
   { path: '/accounts', title: '账户与人员权限', component: () => import('./pages/account/Accounts.vue') },

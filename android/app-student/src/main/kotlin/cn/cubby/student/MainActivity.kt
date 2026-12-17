@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
             CubbyTheme {
                 var signedIn by remember { mutableStateOf(network.hasSession()) }
                 if (signedIn) PageNavigation("Cubby · 学生端", pages.drop(1), content = mapOf(
+                    "feedback" to { cn.cubby.student.exception.FeedbackScreen(network) { network.logout(); signedIn = false } },
                     "pending" to { Pending(network) { network.logout(); signedIn = false } },
                     "payment" to { cn.cubby.student.sendhandle.Payment(network) { signedIn = false } },
                     "tracking" to { cn.cubby.student.sendhandle.Tracking(network) { signedIn = false } },
