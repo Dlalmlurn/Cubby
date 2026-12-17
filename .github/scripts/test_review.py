@@ -80,3 +80,11 @@ class ReviewTest(unittest.TestCase):
             self.bugs.pop(0)
             self.assertEqual(review.main(), 0)
             model.assert_not_called()
+
+    def test_TC_CI_03_comment_permissions(self):
+        """Bug #5，发布到 PR 需要写入权限，脚本必须来自受信任基线。"""
+        workflow = (review.ROOT / ".github/workflows/review.yml").read_text()
+        for scope in ("pull-requests", "issues", "statuses"):
+            self.assertRegex(workflow, rf"(?m)^  {scope}: write$")
+        self.assertIn("github.event.pull_request.base.sha || github.sha", workflow)
+        self.assertIn("persist-credentials: false", workflow)
