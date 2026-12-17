@@ -15,13 +15,14 @@ export const pages = [
 
 export const templates = [
   { path: '/print/pickup', title: '取件标签', component: () => import('./print/PickupLabel.vue') },
-  { path: '/print/waybill', title: '快递面单', component: () => import('./print/Waybill.vue') },
+  { path: '/print/waybill', title: '快递面单', component: () => import('./pages/sendhandle/Waybill.vue') },
 ]
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/login' },
   { path: '/login', component: () => import('./pages/Login.vue') },
   { path: '/inbound', component: () => import('./pages/inbound/Inbound.vue') },
-  ...pages.slice(2).map(({ path, title }) => ({ path, component: PageShell, props: { title } })),
+  { path: '/send-handle', component: () => import('./pages/sendhandle/SendHandle.vue') },
+  ...pages.slice(2).filter(page => page.path !== '/send-handle').map(({ path, title }) => ({ path, component: PageShell, props: { title } })),
   ...templates.map(({ path, component }) => ({ path, component })),
 ]
