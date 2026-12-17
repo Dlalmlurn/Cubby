@@ -3110,6 +3110,14 @@ body.has-custom-cursor .custom-cursor.is-down {
   gap: 14px;
 }
 
+.special-claim-grid.is-readonly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.claim-search-input {
+  max-width: 220px;
+}
+
 .special-claim-card {
   padding: 14px 16px;
   border-radius: var(--radius-core);

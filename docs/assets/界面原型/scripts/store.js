@@ -220,14 +220,14 @@
 
   // Table: user_account (D4)
   const userAccounts = [
-    { userId: 'USR8F1A01', userName: '周明远', mobile: '13858194021', createdAt: offsetHours(-720) },
-    { userId: 'USR8F1A02', userName: '林若溪', mobile: '15967123845', createdAt: offsetHours(-640) },
-    { userId: 'USR8F1A03', userName: '王宇航', mobile: '18757109283', createdAt: offsetHours(-510) },
-    { userId: 'USR8F1A05', userName: '张思琪', mobile: '13957126304', createdAt: offsetHours(-360) },
-    { userId: 'USR8F1A06', userName: '陈志豪', mobile: '15088653219', createdAt: offsetHours(-290) },
-    { userId: 'USR8F1A07', userName: '吴欣怡', mobile: '13588472910', createdAt: offsetHours(-240) },
-    { userId: 'USR8F1A08', userName: '赵子墨', mobile: '18868123409', createdAt: offsetHours(-180) },
-    { userId: 'USR8F1A09', userName: '郑可欣', mobile: '13757198234', createdAt: offsetHours(-120) }
+    { userId: 'USR8F1A01', userName: '周明远', mobile: '13800000001', createdAt: offsetHours(-720) },
+    { userId: 'USR8F1A02', userName: '林若溪', mobile: '13800000002', createdAt: offsetHours(-640) },
+    { userId: 'USR8F1A03', userName: '王宇航', mobile: '13800000003', createdAt: offsetHours(-510) },
+    { userId: 'USR8F1A05', userName: '张思琪', mobile: '13800000004', createdAt: offsetHours(-360) },
+    { userId: 'USR8F1A06', userName: '陈志豪', mobile: '13800000005', createdAt: offsetHours(-290) },
+    { userId: 'USR8F1A07', userName: '吴欣怡', mobile: '13800000006', createdAt: offsetHours(-240) },
+    { userId: 'USR8F1A08', userName: '赵子墨', mobile: '13800000007', createdAt: offsetHours(-180) },
+    { userId: 'USR8F1A09', userName: '郑可欣', mobile: '13800000008', createdAt: offsetHours(-120) }
   ];
 
   // Table: shelf_location (D2) — S / M / L Zones
@@ -365,7 +365,7 @@
       parcelId: 'PRC2026112600482',
       carrierName: '顺丰速运',
       waybillNo: 'SF1684920384712',
-      recipientMobile: '13858194021',
+      recipientMobile: '13800000001',
       recipientId: 'USR8F1A01',
       shelfNo: 'S02',
       layerNo: 2,
@@ -394,7 +394,7 @@
       parcelId: 'PRC2026112600481',
       carrierName: '中通快递',
       waybillNo: 'ZT7832940182734',
-      recipientMobile: '15967123845',
+      recipientMobile: '13800000002',
       recipientId: 'USR8F1A02',
       shelfNo: 'M01',
       layerNo: 2,
@@ -423,7 +423,7 @@
       parcelId: 'PRC2026112600480',
       carrierName: '京东物流',
       waybillNo: 'JDVA29384710293',
-      recipientMobile: '18757109283',
+      recipientMobile: '13800000003',
       recipientId: 'USR8F1A03',
       shelfNo: 'L01',
       layerNo: 2,
@@ -452,7 +452,7 @@
       parcelId: 'PRC2026112600479',
       carrierName: '圆通速递',
       waybillNo: 'YT9847123098412',
-      recipientMobile: '13396501827',
+      recipientMobile: '13800000009',
       recipientId: null, // Unlinked mobile for Exception/Special parcel module
       shelfNo: 'S03',
       layerNo: 3,
@@ -481,7 +481,7 @@
       parcelId: 'PRC2026112400462',
       carrierName: '韵达快递',
       waybillNo: 'YD4329817465091',
-      recipientMobile: '13957126304',
+      recipientMobile: '13800000004',
       recipientId: 'USR8F1A05',
       shelfNo: 'M02',
       layerNo: 3,
@@ -510,7 +510,7 @@
       parcelId: 'PRC2026112400459',
       carrierName: '邮政EMS',
       waybillNo: 'EM1192837465012',
-      recipientMobile: '15088653219',
+      recipientMobile: '13800000005',
       recipientId: 'USR8F1A06',
       shelfNo: 'S01',
       layerNo: 4,
@@ -539,7 +539,7 @@
       parcelId: 'PRC2026112400455',
       carrierName: '极兔速递',
       waybillNo: 'JT5298374109283',
-      recipientMobile: '13588472910',
+      recipientMobile: '13800000006',
       recipientId: 'USR8F1A07',
       shelfNo: 'S04',
       layerNo: 2,
@@ -568,7 +568,7 @@
       parcelId: 'PRC2026112300441',
       carrierName: '顺丰速运',
       waybillNo: 'SF1684920389901',
-      recipientMobile: '13858194021',
+      recipientMobile: '13800000001',
       recipientId: 'USR8F1A01',
       shelfNo: 'S02',
       layerNo: 3,
@@ -597,7 +597,7 @@
       parcelId: 'PRC2026112300438',
       carrierName: '中通快递',
       waybillNo: 'ZT7832940178921',
-      recipientMobile: '13757198234',
+      recipientMobile: '13800000008',
       recipientId: 'USR8F1A09',
       shelfNo: 'M01',
       layerNo: 4,
@@ -626,7 +626,7 @@
       parcelId: 'PRC2026112200412',
       carrierName: '圆通速递',
       waybillNo: 'YT9847123087109',
-      recipientMobile: '15858102938',
+      recipientMobile: '13800000010',
       recipientId: 'USR8F1A10',
       shelfNo: 'L02',
       layerNo: 1,
@@ -655,7 +655,7 @@
       parcelId: 'PRC2026112200405',
       carrierName: '中通快递',
       waybillNo: 'ZT7832940169001',
-      recipientMobile: '15967123845',
+      recipientMobile: '13800000002',
       recipientId: 'USR8F1A02',
       shelfNo: 'M03',
       layerNo: 2,
@@ -684,7 +684,7 @@
       parcelId: 'PRC2026112500468',
       carrierName: '韵达快递',
       waybillNo: 'YD4329817452019',
-      recipientMobile: '18268091247',
+      recipientMobile: '13800000011',
       recipientId: null, // Unlinked mobile
       shelfNo: 'M02',
       layerNo: 2,
@@ -713,7 +713,7 @@
       parcelId: 'PRC2026112500466',
       carrierName: '极兔速递',
       waybillNo: 'JT5298374094401',
-      recipientMobile: '13588472910',
+      recipientMobile: '13800000006',
       recipientId: 'USR8F1A07',
       shelfNo: 'S01',
       layerNo: 2,
@@ -742,7 +742,7 @@
       parcelId: 'PRC2026112500463',
       carrierName: '圆通速递',
       waybillNo: 'YT9847123082209',
-      recipientMobile: '13605718492',
+      recipientMobile: '13800000012',
       recipientId: 'USR8F1A04',
       shelfNo: 'M01',
       layerNo: 3,
@@ -771,7 +771,7 @@
       parcelId: 'PRC2026112200399',
       carrierName: '极兔速递',
       waybillNo: 'JT5298374088022',
-      recipientMobile: '15088653219',
+      recipientMobile: '13800000005',
       recipientId: 'USR8F1A06',
       shelfNo: 'S03',
       layerNo: 2,
@@ -800,7 +800,7 @@
       parcelId: 'PRC2026112500475',
       carrierName: '顺丰速运',
       waybillNo: 'SF1684920381104',
-      recipientMobile: '18868123409',
+      recipientMobile: '13800000007',
       recipientId: 'USR8F1A08',
       shelfNo: 'M03',
       layerNo: 1,
@@ -831,7 +831,7 @@
       parcelId: 'PRC2026112500472',
       carrierName: '京东物流',
       waybillNo: 'JDVA29384698120',
-      recipientMobile: '13858194021',
+      recipientMobile: '13800000001',
       recipientId: 'USR8F1A01',
       shelfNo: 'S01',
       layerNo: 2,
@@ -860,7 +860,7 @@
       parcelId: 'PRC2026112500470',
       carrierName: '极兔速递',
       waybillNo: 'JT5298374098112',
-      recipientMobile: '15967123845',
+      recipientMobile: '13800000002',
       recipientId: 'USR8F1A02',
       shelfNo: 'S03',
       layerNo: 1,
@@ -889,7 +889,7 @@
       parcelId: 'PRC2026112500464',
       carrierName: '中通快递',
       waybillNo: 'ZT7832940165400',
-      recipientMobile: '18757109283',
+      recipientMobile: '13800000003',
       recipientId: 'USR8F1A03',
       shelfNo: 'S04',
       layerNo: 3,
@@ -920,7 +920,7 @@
       parcelId: 'PRC2026112100319',
       carrierName: '圆通速递',
       waybillNo: 'YT9847122910455',
-      recipientMobile: '13957126304',
+      recipientMobile: '13800000004',
       recipientId: 'USR8F1A05',
       shelfNo: 'L01',
       layerNo: 4,
@@ -969,7 +969,7 @@
       pickupId: 3001,
       parcelId: 'PRC2026112500475',
       pickerId: 'USR8F1A08',
-      pickerMobile: '18868123409',
+      pickerMobile: '13800000007',
       pickupMethod: 0, // 用户自助扫码
       photoRef: 'kiosk:cam-01:20261125-0475',
       pickerRelation: 0, // 本人
@@ -981,7 +981,7 @@
       pickupId: 3002,
       parcelId: 'PRC2026112500472',
       pickerId: 'USR8F1A01',
-      pickerMobile: '13858194021',
+      pickerMobile: '13800000001',
       pickupMethod: 0,
       photoRef: 'kiosk:cam-02:20261125-0472',
       pickerRelation: 0,
@@ -993,7 +993,7 @@
       pickupId: 3003,
       parcelId: 'PRC2026112500470',
       pickerId: 'USR8F1A01',
-      pickerMobile: '13858194021',
+      pickerMobile: '13800000001',
       pickupMethod: 0,
       photoRef: 'kiosk:cam-01:20261125-0470',
       pickerRelation: 1, // 非本人代取
@@ -1024,10 +1024,10 @@
       tariffId: 101,
       itemType: '教材书籍与实验报告',
       senderName: '周明远',
-      senderMobile: '13858194021',
+      senderMobile: '13800000001',
       originAddress: '杭电下沙校区站',
       receiverName: '周志强',
-      receiverMobile: '13910028374',
+      receiverMobile: '13800000013',
       receiverAddress: '江苏省南京市玄武区中山路 188 号',
       estimatedFee: 14.00,
       sendCode: 'JJ-849201',
@@ -1053,10 +1053,10 @@
       tariffId: 103,
       itemType: '换季衣物两件',
       senderName: '林若溪',
-      senderMobile: '15967123845',
+      senderMobile: '13800000002',
       originAddress: '杭电下沙校区站',
       receiverName: '林雪梅',
-      receiverMobile: '13755129034',
+      receiverMobile: '13800000014',
       receiverAddress: '浙江省宁波市鄞州区学府路 66 号',
       estimatedFee: 11.00,
       sendCode: 'JJ-849202',
@@ -1082,10 +1082,10 @@
       tariffId: 104,
       itemType: '机械键盘（原盒包装）',
       senderName: '王宇航',
-      senderMobile: '18757109283',
+      senderMobile: '13800000003',
       originAddress: '杭电下沙校区站',
       receiverName: '张伟',
-      receiverMobile: '13612349876',
+      receiverMobile: '13800000015',
       receiverAddress: '上海市杨浦区国定路 777 号',
       estimatedFee: 10.00,
       sendCode: 'JJ-849198',
@@ -1111,10 +1111,10 @@
       tariffId: 105,
       itemType: '示波器配件箱',
       senderName: '陈志豪',
-      senderMobile: '15088653219',
+      senderMobile: '13800000005',
       originAddress: '杭电下沙校区站',
       receiverName: '刘工',
-      receiverMobile: '15821094832',
+      receiverMobile: '13800000016',
       receiverAddress: '浙江省嘉兴市南湖区科创中心 B 座 502',
       estimatedFee: 14.00,
       sendCode: 'JJ-849195',
@@ -1140,10 +1140,10 @@
       tariffId: 102,
       itemType: '毕业论文装订材料',
       senderName: '张思琪',
-      senderMobile: '13957126304',
+      senderMobile: '13800000004',
       originAddress: '杭电下沙校区站',
       receiverName: '张教授',
-      receiverMobile: '13801239988',
+      receiverMobile: '13800000017',
       receiverAddress: '北京市海淀区中关村大街 59 号',
       estimatedFee: 18.00,
       sendCode: 'JJ-849189',
@@ -1169,10 +1169,10 @@
       tariffId: 108,
       itemType: '宿舍收纳用品',
       senderName: '吴欣怡',
-      senderMobile: '13588472910',
+      senderMobile: '13800000006',
       originAddress: '杭电下沙校区站',
       receiverName: '吴静',
-      receiverMobile: '13987654321',
+      receiverMobile: '13800000018',
       receiverAddress: '安徽省合肥市蜀山区长江西路 130 号',
       estimatedFee: 8.50,
       sendCode: 'JJ-849184',
@@ -1198,10 +1198,10 @@
       tariffId: 107,
       itemType: '三方协议与纸质资料',
       senderName: '郑可欣',
-      senderMobile: '13757198234',
+      senderMobile: '13800000008',
       originAddress: '杭电下沙校区站',
       receiverName: '陈人事',
-      receiverMobile: '13510928374',
+      receiverMobile: '13800000019',
       receiverAddress: '广东省深圳市南山区高新南一道 9 号',
       estimatedFee: 14.00,
       sendCode: 'JJ-849176',
@@ -1227,10 +1227,10 @@
       tariffId: 106,
       itemType: '大容量充电宝 / 气雾罐',
       senderName: '赵子墨',
-      senderMobile: '18868123409',
+      senderMobile: '13800000007',
       originAddress: '杭电下沙校区站',
       receiverName: '赵亮',
-      receiverMobile: '18612345678',
+      receiverMobile: '13800000020',
       receiverAddress: '四川省成都市武侯区一环路南一段 24 号',
       estimatedFee: 11.50,
       sendCode: 'JJ-849191',
@@ -1888,62 +1888,6 @@
     return { ok: true, tariff: t };
   }
 
-  // Transaction 10: User Account Phone Verification & Pending Parcel Linking / Rebind
-  function registerOrVerifyUserMobile(mobile, userName = null) {
-    const cleanMobile = String(mobile || '').trim();
-    if (!/^1[3-9]\d{9}$/.test(cleanMobile)) {
-      return { ok: false, message: '请输入正确的11位手机号' };
-    }
-    const cleanName = userName && String(userName).trim() ? String(userName).trim() : null;
-    let account = userAccounts.find((u) => u.mobile === cleanMobile);
-    let isNew = false;
-
-    if (!account) {
-      isNew = true;
-      account = {
-        userId: `USR${Date.now().toString().slice(-6)}`,
-        userName: cleanName,
-        mobile: cleanMobile,
-        createdAt: formatTimestamp(new Date())
-      };
-      userAccounts.unshift(account);
-    } else if (cleanName && !account.userName) {
-      account.userName = cleanName;
-    }
-
-    // Associate any pending parcels matching this verified mobile where recipientId IS NULL
-    let linkedCount = 0;
-    parcels.forEach((p) => {
-      if (p.recipientMobile === cleanMobile && !p.recipientId) {
-        p.recipientId = account.userId;
-        linkedCount += 1;
-      }
-    });
-
-    return { ok: true, account, isNew, linkedCount };
-  }
-
-  function rebindUserMobile(userId, newMobile) {
-    const cleanMobile = String(newMobile || '').trim();
-    if (!/^1[3-9]\d{9}$/.test(cleanMobile)) {
-      return { ok: false, message: '请输入正确的11位新手机号' };
-    }
-    const account = userAccounts.find((u) => u.userId === userId);
-    if (!account) return { ok: false, message: '未找到该用户账户' };
-    if (userAccounts.some((u) => u.mobile === cleanMobile && u.userId !== userId)) {
-      return { ok: false, message: `手机号 ${cleanMobile} 已绑定其他账户，违反 ux_user_mobile 唯一约束` };
-    }
-    account.mobile = cleanMobile;
-    let linkedCount = 0;
-    parcels.forEach((p) => {
-      if (p.recipientMobile === cleanMobile && !p.recipientId) {
-        p.recipientId = account.userId;
-        linkedCount += 1;
-      }
-    });
-    return { ok: true, account, linkedCount };
-  }
-
   // Expose store on HduApp
   HduApp.store = {
     CARRIER_ICONS,
@@ -2003,9 +1947,7 @@
     saveShelfBay,
     deleteShelfBay,
     saveTariffStandard,
-    toggleTariffEnabled,
-    registerOrVerifyUserMobile,
-    rebindUserMobile
+    toggleTariffEnabled
   };
 
   HduApp.util = {

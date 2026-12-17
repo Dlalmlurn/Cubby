@@ -3,7 +3,7 @@
    5. #send       寄件总览（核验称重计费 + 待揽收/超时取消 + 寄件订单台账）
    6. #exception  异常件处理（调查建档结论 + 出入库影像对比 + 异常台账）
    7. #masterdata 货架库位与资费（shelf_location 盘点维护 + tariff_standard 版本管理）
-   8. #accounts   账户与人员权限（operator 执勤权限 + user_account 手机号与包裹关联）
+   8. #accounts   账户与人员权限（operator 执勤权限 + user_account 只读台账）
    ========================================================================== */
 
 (() => {
@@ -20,7 +20,8 @@
     },
     exception: {
       selectedParcelId: '',
-      statusFilter: 'ALL'
+      statusFilter: 'ALL',
+      claimQuery: ''
     },
     masterdata: {
       selectedZone: 'S',
@@ -623,34 +624,14 @@
           </div>
         </div>
 
-        <div class="special-claim-grid">
-          <form id="verifyMobileForm" class="special-claim-card">
-            <div class="carrier-batch-head"><strong>手机号验证并绑定收件人</strong></div>
-            <div class="form-row-2">
-              <div class="field-group">
-                <label class="field-label" for="verifyMobileInput">11 位手机号</label>
-                <input id="verifyMobileInput" class="input-ctrl mono" type="tel" maxlength="11" placeholder="输入待验证手机号" value="${unlinkedParcels[0] ? u.escapeHtml(unlinkedParcels[0].recipientMobile) : ''}" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="verifyNameInput">收件人姓名（选填）</label>
-                <input id="verifyNameInput" class="input-ctrl" type="text" placeholder="可留空" />
-              </div>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block" data-magnetic>确认验证并关联包裹</button>
-          </form>
-
+        <div class="special-claim-grid is-readonly">
           <div class="special-claim-card">
-            <div class="carrier-batch-head"><strong>待认领包裹清单</strong></div>
-            <div class="pile-list-mini">
-              ${unlinkedParcels.length ? unlinkedParcels.map((p) => `
-                <div class="pile-mini-row">
-                  <span class="mono">${u.escapeHtml(p.pickupCode)}</span>
-                  ${u.renderCarrierHtml(p.carrierName)}
-                  <span class="mono">${u.escapeHtml(p.recipientMobile)}</span>
-                  <button type="button" class="table-action-btn quick-fill-mobile" data-mob="${u.escapeHtml(p.recipientMobile)}">填入</button>
-                </div>
-              `).join('') : '<span class="rule-hint-line">所有包裹均已绑定收件人账户。</span>'}
+            <div class="carrier-batch-head">
+              <strong>待认领包裹清单（只读）</strong>
+              <input id="claimSearchInput" class="input-ctrl mono claim-search-input" type="search" placeholder="检索取件码 / 手机号" aria-label="检索待认领包裹" value="${u.escapeHtml(s.claimQuery || '')}" />
             </div>
+            <span class="rule-hint-line">账户注册、手机号换绑与包裹认领由本人在学生 App 验证手机号后办理，工作人员端仅查看，不能代办绑定或修改包裹归属。</span>
+            <div class="pile-list-mini" id="claimListBody"></div>
           </div>
         </div>
       </section>
@@ -762,29 +743,42 @@
       }
     });
 
-    container.querySelectorAll('.quick-fill-mobile').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.getElementById('verifyMobileInput').value = btn.dataset.mob;
-      });
-    });
-
-    document.getElementById('verifyMobileForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const res = store.registerOrVerifyUserMobile(
-        document.getElementById('verifyMobileInput').value,
-        document.getElementById('verifyNameInput').value
-      );
-      if (!res.ok) {
-        ui.showToast(res.message, 'error');
+    function renderClaimList() {
+      const body = document.getElementById('claimListBody');
+      if (!body) return;
+      const q = String(s.claimQuery || '').trim().toLowerCase();
+      const rows = unlinkedParcels.filter((p) => (
+        !q || `${p.pickupCode} ${p.waybillNo} ${p.recipientMobile} ${p.carrierName}`.toLowerCase().includes(q)
+      ));
+      if (!rows.length) {
+        body.innerHTML = `<span class="rule-hint-line">${unlinkedParcels.length ? '没有匹配的待认领包裹。' : '所有包裹均已绑定收件人账户。'}</span>`;
         return;
       }
-      ui.showToast(
-        `${res.isNew ? '已创建用户账户' : '已核验现有账户'}，成功关联 ${res.linkedCount} 件特殊包裹`,
-        'success'
-      );
-      renderExceptionView(container);
+      body.innerHTML = rows.map((p) => `
+        <div class="pile-mini-row">
+          <span class="mono">${u.escapeHtml(p.pickupCode)}</span>
+          ${u.renderCarrierHtml(p.carrierName)}
+          <span class="mono">${u.escapeHtml(p.recipientMobile)}</span>
+          <button type="button" class="table-action-btn quick-fill-mobile" data-mob="${u.escapeHtml(p.recipientMobile)}">填入</button>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('claimSearchInput')?.addEventListener('input', (e) => {
+      s.claimQuery = e.target.value;
+      renderClaimList();
     });
 
+    document.getElementById('claimListBody')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.quick-fill-mobile');
+      if (!btn) return;
+      s.claimQuery = btn.dataset.mob || '';
+      const input = document.getElementById('claimSearchInput');
+      if (input) input.value = s.claimQuery;
+      renderClaimList();
+    });
+
+    renderClaimList();
     renderExcTable();
     ui.probeSlotImages(container);
   }
@@ -1083,7 +1077,7 @@
   }
 
   // ========================================================================
-  // 8. View: #accounts — 账户与人员权限（operator & user_account）
+  // 8. View: #accounts — 账户与人员权限（operator 执勤维护 + user_account 只读台账）
   // ========================================================================
 
   function renderAccountsView(container) {
@@ -1135,7 +1129,7 @@
           </form>
         </article>
 
-        <article class="matrix-tray" data-reveal style="--reveal-index: 1" aria-label="用户账户创建与权限说明">
+        <article class="matrix-tray" data-reveal style="--reveal-index: 1" aria-label="用户账户与角色权限说明">
           <div class="matrix-core" data-spotlight-core>
             <img class="matrix-bg-img" data-slot="assets/images/bg-drafting-texture.png" alt="" hidden />
             <span class="reg-mark reg-tl" aria-hidden="true">+</span>
@@ -1144,23 +1138,10 @@
             <span class="reg-mark reg-br" aria-hidden="true">+</span>
 
             <div class="matrix-header">
-              <h2>用户账户创建与权限概览</h2>
+              <h2>用户账户与角色权限概览</h2>
             </div>
 
             <div class="account-verify-grid spotlight-grid">
-              <form id="createAccountForm" class="carrier-batch-card">
-                <div class="carrier-batch-head"><strong>新增用户账户</strong></div>
-                <div class="field-group">
-                  <label class="field-label" for="newAccountMobileInput">11 位主手机号</label>
-                  <input id="newAccountMobileInput" class="input-ctrl mono" type="tel" maxlength="11" placeholder="输入11位手机号" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="newAccountNameInput">用户姓名（选填）</label>
-                  <input id="newAccountNameInput" class="input-ctrl" type="text" placeholder="可留空" />
-                </div>
-                <button type="submit" class="btn btn-primary btn-block" data-magnetic>创建用户账户</button>
-              </form>
-
               <div class="carrier-batch-card">
                 <div class="carrier-batch-head"><strong>终端角色权限说明</strong></div>
                 <div class="zone-stat-rows">
@@ -1168,13 +1149,14 @@
                   <div class="zone-stat-item"><span>普通用户端</span><strong class="mono">查取件 · 寄件 · 拒收</strong></div>
                   <div class="zone-stat-item"><span>自助出库机</span><strong class="mono">身份码核验 · 自助拍照</strong></div>
                 </div>
+                <span class="rule-hint-line">用户账户由学生本人在 App 验证主手机号注册；换绑手机号须先验证原账户再验证新号。工作人员端不代办开户或换绑，下表台账只读并保留原用户编号与历史记录。</span>
               </div>
             </div>
 
             <div class="bay-telemetry-bar">
               <div class="bay-telemetry-left">
                 <span class="telemetry-badge mono">权限隔离</span>
-                <span class="bay-telemetry-text">工作人员权限与普通用户账户严格分离，手机号换绑保留原有历史记录</span>
+                <span class="bay-telemetry-text">工作人员权限与普通用户账户严格分离，账户台账只读，注册与换绑由本人在 App 办理</span>
               </div>
             </div>
           </div>
@@ -1202,8 +1184,6 @@
                 <th>用户姓名</th>
                 <th>在库关联包裹</th>
                 <th>寄件订单</th>
-                <th>注册时间</th>
-                <th class="col-actions">手机号换绑</th>
               </tr>
             </thead>
             <tbody id="accTableBody"></tbody>
@@ -1228,20 +1208,6 @@
       if (res.ok) renderAccountsView(container);
     });
 
-    document.getElementById('createAccountForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const res = store.registerOrVerifyUserMobile(
-        document.getElementById('newAccountMobileInput').value,
-        document.getElementById('newAccountNameInput').value
-      );
-      if (!res.ok) {
-        ui.showToast(res.message, 'error');
-        return;
-      }
-      ui.showToast(`${res.isNew ? '已创建用户账户' : '账户已存在并已核验'} ${res.account.userId}`, 'success');
-      renderAccountsView(container);
-    });
-
     document.getElementById('accSearchInput').addEventListener('input', (e) => {
       s.search = e.target.value;
       renderAccTable();
@@ -1260,31 +1226,14 @@
         return `
           <tr>
             <td class="mono">${u.escapeHtml(acc.userId)}</td>
-            <td class="mono">${u.escapeHtml(acc.mobile)}</td>
+            <td class="mono">${u.escapeHtml(u.maskMobile(acc.mobile))}</td>
             <td>${acc.userName ? u.escapeHtml(acc.userName) : '-'}</td>
             <td class="mono">${myParcels} 件</td>
             <td class="mono">${myOrders} 单</td>
-            <td class="mono">${u.escapeHtml(acc.createdAt.slice(0, 16))}</td>
-            <td class="col-actions">
-              <div class="row-actions">
-                <input type="tel" maxlength="11" class="input-ctrl mono rebind-input" data-uid="${u.escapeHtml(acc.userId)}" placeholder="输入新11位手机号" />
-                <button type="button" class="table-action-btn rebind-btn" data-uid="${u.escapeHtml(acc.userId)}">换绑</button>
-              </div>
-            </td>
           </tr>
         `;
       }).join('');
     }
-
-    document.getElementById('accTableBody').addEventListener('click', (e) => {
-      const btn = e.target.closest('.rebind-btn');
-      if (!btn) return;
-      const uid = btn.dataset.uid;
-      const ip = document.querySelector(`.rebind-input[data-uid="${uid}"]`);
-      const res = store.rebindUserMobile(uid, ip ? ip.value : '');
-      ui.showToast(res.ok ? `已换绑至 ${res.account.mobile}，原有记录与 ${res.linkedCount} 件关联均保持连续` : res.message, res.ok ? 'success' : 'error');
-      if (res.ok) renderAccountsView(container);
-    });
 
     renderAccTable();
     ui.probeSlotImages(container);
