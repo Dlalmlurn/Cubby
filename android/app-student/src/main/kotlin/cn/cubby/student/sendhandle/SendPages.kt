@@ -96,7 +96,7 @@ private fun Orders(network: CubbyNetwork, orderId: String?, tracking: Boolean, l
                                     try {
                                         val result = network.request { actions.sendOrdersOrderIdTrackingGet(id) }
                                         hints = hints + (id to when (result.trackingStatus) {
-                                            SendTracking.TrackingStatus.OK -> ""
+                                            SendTracking.TrackingStatus.OK -> if (result.events.isEmpty()) "暂无物流轨迹。" else ""
                                             SendTracking.TrackingStatus.EMPTY -> "暂无物流轨迹。"
                                             SendTracking.TrackingStatus.UNAVAILABLE -> "物流查询失败，请稍后重试！"
                                         })
