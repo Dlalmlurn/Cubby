@@ -13,17 +13,20 @@ class MockServices {
     }
 
     @Bean
-    PaymentService mockPayment() {
-        return (orderId, amount) -> "mock-payment-" + orderId;
+    PaymentService mockPayment(@Value("${cubby.mock.payment-fail:false}") boolean fail) {
+        return (orderId, amount) -> fail ? null : "mock-payment-" + orderId;
     }
 
     @Bean
-    WaybillService mockWaybill() {
-        return (carrier, orderId) -> "MOCK-" + orderId;
+    WaybillService mockWaybill(@Value("${cubby.mock.waybill-fail:false}") boolean fail) {
+        return (carrier, orderId) -> fail ? null : "MOCK-" + orderId;
     }
 
     @Bean
-    TrackingService mockTracking() {
-        return (carrier, waybillNo) -> List.of();
+    TrackingService mockTracking(@Value("${cubby.mock.tracking-fail:false}") boolean fail) {
+        return (carrier, waybillNo) -> {
+            if (fail) throw new IllegalStateException("模拟物流查询失败");
+            return List.of();
+        };
     }
 }

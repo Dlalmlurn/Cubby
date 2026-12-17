@@ -1,0 +1,10 @@
+*
+!api/
+!server/pom.xml
+!web-staff/
+web-staff/node_modules
+web-staff/src/generated
+web-staff/dist
+web-staff/test-results
+web-staff/playwright-report
+**/.env*
