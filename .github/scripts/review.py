@@ -177,12 +177,9 @@ def publish(pr, verified, result, truncated):
         if not confirmed:
             doubts.append(f"- {location} {title}。{reason}")
             continue
-        if level == "轻微":
-            summary.append(f"- 轻微 · {location} {title}。{reason}")
-            continue
         fingerprint = hashlib.sha256(f"{number}|{location}|{title}".encode()).hexdigest()
         if fingerprint not in opened:
-            priority = "中" if level == "一般" else "高"
+            priority = {"轻微": "低", "一般": "中"}.get(level, "高")
             fields = {"来源": "代码评审", "所属模块": module, "严重程度": level, "优先级": priority,
                       "Bug类型": "编码问题", "关联用例": clean(item.get("cases") or "待补"),
                       "重现步骤": clean(item["steps"]), "预期结果": clean(item["expected"]),
@@ -257,7 +254,7 @@ def main():
         print("评审时 PR 已更新，请用 /review 重新评审。")
         return
     blocking = publish(pr, verified, result, partial)
-    print("一般及以上评审缺陷", sorted(blocking))
+    print("复核成立的评审缺陷", sorted(blocking))
     return int(bool(blocking or unresolved(pr)))
 
 
