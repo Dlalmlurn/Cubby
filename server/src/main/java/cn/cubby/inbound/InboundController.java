@@ -2,6 +2,7 @@ package cn.cubby.inbound;
 
 import cn.cubby.api.AApi;
 import cn.cubby.api.model.*;
+import cn.cubby.common.AllowedRoles;
 import cn.cubby.common.ApiErrors.Body;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.MultipartFile;
 
+import static cn.cubby.common.AllowedRoles.Role.OPERATOR;
 import static cn.cubby.common.ErrorCode.*;
 
 @RestController
@@ -46,37 +48,44 @@ public class InboundController implements AApi {
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<InboundPhotosPost201Response> inboundPhotosPost(MultipartFile photo) {
         return ResponseEntity.status(201).body(new InboundPhotosPost201Response(photos.store(photo)));
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<Resource> parcelsParcelIdInboundPhotosPhotoRefGet(String parcelId, String photoRef) {
         return photos.read(parcelId, photoRef);
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<ParcelsPost201Response> parcelsPost(InboundRequest input) {
         String operator = SecurityContextHolder.getContext().getAuthentication().getName();
         return ResponseEntity.status(201).body(inbound.register(input,operator));
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<ParcelsPickupSuffixGet200Response> parcelsPickupSuffixGet(String shelfNo, Integer layerNo) {
         return ResponseEntity.ok(new ParcelsPickupSuffixGet200Response(inbound.suffix(shelfNo,layerNo,false)));
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<PickupLabel> parcelsParcelIdLabelGet(String id) {
         return ResponseEntity.ok(inbound.label(ledger.find(id,false)));
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<ShelvingResult> parcelsParcelIdShelvingPost(String id, ParcelsParcelIdShelvingPostRequest actual) {
         return ResponseEntity.ok(inbound.shelve(id,actual));
     }
 
     @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "当前账户无权办理到件业务！")
     public ResponseEntity<InboundLedger> parcelsGet(String keyword, LocalDate date, InboundCarrier carrier, Integer page,
             Integer size, Boolean pending, String pickupCode) {
         return ResponseEntity.ok(ledger.list(keyword,date,carrier,page,size,pending,pickupCode));
