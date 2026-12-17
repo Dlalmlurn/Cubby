@@ -70,8 +70,10 @@ class ReviewTest(unittest.TestCase):
         finding["severity"] = "轻微"
         with patch.object(review, "review", return_value={"summary": "检查", "findings": [finding]}) as model, \
                 patch.object(review, "model", return_value={"verdict": "成立", "reason": "条件成立"}):
-            self.assertEqual(review.main(), 0)
-            self.assertFalse(self.bugs)
+            self.assertEqual(review.main(), 1)
+            self.assertEqual(len(self.bugs), 1)
+            self.assertIn("优先级/低", self.bugs[0]["labels"])
+            self.bugs.clear()
             finding["severity"] = "一般"
             self.assertEqual(review.main(), 1)
             self.assertEqual(review.main(), 1)
