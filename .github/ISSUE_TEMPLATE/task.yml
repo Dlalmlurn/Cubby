@@ -1,0 +1,50 @@
+name: 功能任务卡
+description: 按模块分配功能和验收范围
+title: "[任务] "
+labels: [任务]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块
+      options:
+        - A 到件入库
+        - B 取件与出库登记
+        - C 滞留提醒与补登出库
+        - D 寄件下单
+        - E 寄件办理与揽收
+        - F 异常件调查与处理
+        - G 基础数据维护
+        - H 寄件订单取消
+        - I 超期及拒收包裹退件
+        - J 账户与公共服务
+    validations:
+      required: true
+  - type: textarea
+    id: chapters
+    attributes:
+      label: 对应章节
+      placeholder: 功能分析与详细设计的章节链接
+    validations:
+      required: true
+  - type: input
+    id: rules
+    attributes:
+      label: 规则编号
+      placeholder: A-R8
+    validations:
+      required: true
+  - type: input
+    id: cases
+    attributes:
+      label: 用例编号
+      placeholder: TC-A01-01
+    validations:
+      required: true
+  - type: textarea
+    id: directories
+    attributes:
+      label: 可改目录
+      placeholder: server/src/main/java/cn/cubby/inbound/
+    validations:
+      required: true

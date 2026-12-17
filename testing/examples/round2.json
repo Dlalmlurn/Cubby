@@ -1,0 +1,8 @@
+{
+  "suites": [{
+    "specs": [{
+      "title": "TC-A01-01 重复运单",
+      "tests": [{ "results": [{ "status": "passed" }] }]
+    }]
+  }]
+}

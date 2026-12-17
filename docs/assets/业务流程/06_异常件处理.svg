@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1482" height="1464" viewBox="0 0 1482 1464">
+<title>异常件调查与处理</title><desc>校园驿站业务流程，按角色与系统职责分栏。</desc>
+<rect x="0" y="0" width="1482" height="1464" fill="white" stroke="none" stroke-width="1"/>
+<rect x="6" y="6" width="1470" height="54" fill="#262626" stroke="#000000" stroke-width="1"/>
+<text x="16" y="33.0" font-family="Microsoft YaHei, sans-serif" font-size="30" font-weight="400" text-anchor="start" dominant-baseline="central" fill="white">异常件调查与处理</text>
+<rect x="6" y="60" width="320" height="1398" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="6" y="60" width="320" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="166.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">学生</text>
+<rect x="326" y="60" width="460" height="1398" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="326" y="60" width="460" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="556.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">驿站工作人员</text>
+<rect x="786" y="60" width="360" height="1398" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="786" y="60" width="360" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="966.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">驿站系统</text>
+<rect x="1146" y="60" width="330" height="1398" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="1146" y="60" width="330" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="1311.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">数据存储</text>
+<polyline points="294,240 312,240 312,450 416,450" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="416,450 405,446 405,454" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="446,242 446,345 556,345 556,404" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="556,404 560,393 552,393" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="666,247 666,345 556,345 556,404" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="556,404 560,393 552,393" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="696,450 826,450" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="826,450 815,446 815,454" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1178,400 1112,400 1112,450 1106,450" fill="none" stroke="#000000" stroke-width="1.8" stroke-dasharray="7 5"/>
+<polygon points="1106,450 1117,454 1117,446" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1178,550 1092,550 1092,450 1106,450" fill="none" stroke="#000000" stroke-width="1.8" stroke-dasharray="7 5"/>
+<polygon points="1106,450 1095,446 1095,454" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="966,494 966,700 696,700" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="696,700 707,704 707,696" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="556,746 556,830" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="556,830 560,819 552,819" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="556,930 556,1036" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="556,1036 560,1025 552,1025" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="675,1080 826,1080" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="826,1080 815,1076 815,1084" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1106,1080 1178,1080" fill="none" stroke="#000000" stroke-width="1.8" stroke-dasharray="7 5"/>
+<polygon points="1178,1080 1167,1076 1167,1084" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="966,1128 966,1242" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="966,1242 970,1231 962,1231" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="826,1280 294,1280" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="294,1280 305,1284 305,1276" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="166,1323 166,1416" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="166,1416 170,1405 162,1405" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="56,192 274,192 274,192 276.091,195.2 278.158,198.4 280.18,201.6 282.135,204.8 284,208 285.756,211.2 287.383,214.4 288.863,217.6 290.18,220.8 291.321,224 292.271,227.2 293.021,230.4 293.563,233.6 293.89,236.8 294,240 293.89,243.2 293.563,246.4 293.021,249.6 292.271,252.8 291.321,256 290.18,259.2 288.863,262.4 287.383,265.6 285.756,268.8 284,272 282.135,275.2 280.18,278.4 278.158,281.6 276.091,284.8 274,288 56,288 38,240" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="166.0" y="229.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">App 异常反馈</text>
+<text x="166.0" y="250.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">丢失、错拿、破损</text>
+<polygon points="351,178 541,178 541,224.72 446,242 351,224.72" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="446" y="206.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">补登核实异常</text>
+<polygon points="571,173 761,173 732.5,247 599.5,247" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="666" y="210.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">日常发现问题</text>
+<polygon points="434,404 676,404 676,404 678.091,407.067 680.158,410.133 682.18,413.2 684.135,416.267 686,419.333 687.756,422.4 689.383,425.467 690.863,428.533 692.18,431.6 693.321,434.667 694.271,437.733 695.021,440.8 695.563,443.867 695.89,446.933 696,450 695.89,453.067 695.563,456.133 695.021,459.2 694.271,462.267 693.321,465.333 692.18,468.4 690.863,471.467 689.383,474.533 687.756,477.6 686,480.667 684.135,483.733 682.18,486.8 680.158,489.867 678.091,492.933 676,496 434,496 416,450" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="556.0" y="439.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">后台快件管理页面</text>
+<text x="556.0" y="460.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">查询相关包裹与出库记录</text>
+<polygon points="826,406 1106,406 1106,494 826,494" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="966.0" y="439.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">查询包裹信息</text>
+<text x="966.0" y="460.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">及出库记录</text>
+<polygon points="1178,372 1178,428 1178,428 1178.64,429.372 1180.56,430.731 1183.73,432.064 1188.12,433.358 1193.7,434.6 1200.41,435.778 1208.19,436.882 1216.95,437.899 1226.63,438.822 1237.11,439.641 1248.3,440.347 1260.1,440.934 1272.39,441.397 1285.05,441.731 1297.96,441.933 1311,442 1324.04,441.933 1336.95,441.731 1349.61,441.397 1361.9,440.934 1373.7,440.347 1384.89,439.641 1395.37,438.822 1405.05,437.899 1413.81,436.882 1421.59,435.778 1428.3,434.6 1433.88,433.358 1438.27,432.064 1441.44,430.731 1443.36,429.372 1444,428 1444,372" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<ellipse cx="1311.0" cy="372.0" rx="133.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<text x="1311.0" y="407.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">D1 包裹信息库</text>
+<polygon points="1178,522 1178,578 1178,578 1178.64,579.372 1180.56,580.731 1183.73,582.064 1188.12,583.358 1193.7,584.6 1200.41,585.778 1208.19,586.882 1216.95,587.899 1226.63,588.822 1237.11,589.641 1248.3,590.347 1260.1,590.934 1272.39,591.397 1285.05,591.731 1297.96,591.933 1311,592 1324.04,591.933 1336.95,591.731 1349.61,591.397 1361.9,590.934 1373.7,590.347 1384.89,589.641 1395.37,588.822 1405.05,587.899 1413.81,586.882 1421.59,585.778 1428.3,584.6 1433.88,583.358 1438.27,582.064 1441.44,580.731 1443.36,579.372 1444,578 1444,522" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<ellipse cx="1311.0" cy="522.0" rx="133.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<text x="1311.0" y="557.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">D3 出库记录</text>
+<polygon points="434,654 676,654 676,654 678.091,657.067 680.158,660.133 682.18,663.2 684.135,666.267 686,669.333 687.756,672.4 689.383,675.467 690.863,678.533 692.18,681.6 693.321,684.667 694.271,687.733 695.021,690.8 695.563,693.867 695.89,696.933 696,700 695.89,703.067 695.563,706.133 695.021,709.2 694.271,712.267 693.321,715.333 692.18,718.4 690.863,721.467 689.383,724.533 687.756,727.6 686,730.667 684.135,733.733 682.18,736.8 680.158,739.867 678.091,742.933 676,746 434,746 416,700" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="556.0" y="689.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">后台显示</text>
+<text x="556.0" y="710.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">包裹状态、操作人、照片</text>
+<polygon points="416,830 696,830 654,930 458,930" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="556.0" y="869.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">调查核实</text>
+<text x="556.0" y="890.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">追查去向／比对破损证据</text>
+<polygon points="416,1036 696,1036 654,1124 458,1124" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="556.0" y="1069.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">确定处理结论</text>
+<text x="556.0" y="1090.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">和责任方</text>
+<polygon points="826,1032 1106,1032 1106,1128 826,1128" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="966.0" y="1069.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">维护快件信息</text>
+<text x="966.0" y="1090.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">修改状态、登记结论和责任方</text>
+<polygon points="1178,1052 1178,1108 1178,1108 1178.64,1109.37 1180.56,1110.73 1183.73,1112.06 1188.12,1113.36 1193.7,1114.6 1200.41,1115.78 1208.19,1116.88 1216.95,1117.9 1226.63,1118.82 1237.11,1119.64 1248.3,1120.35 1260.1,1120.93 1272.39,1121.4 1285.05,1121.73 1297.96,1121.93 1311,1122 1324.04,1121.93 1336.95,1121.73 1349.61,1121.4 1361.9,1120.93 1373.7,1120.35 1384.89,1119.64 1395.37,1118.82 1405.05,1117.9 1413.81,1116.88 1421.59,1115.78 1428.3,1114.6 1433.88,1113.36 1438.27,1112.06 1441.44,1110.73 1443.36,1109.37 1444,1108 1444,1052" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<ellipse cx="1311.0" cy="1052.0" rx="133.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<text x="1311.0" y="1087.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">D1 包裹信息库</text>
+<polygon points="826,1242 1106,1242 1106,1318 826,1318" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="966.0" y="1280.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">发送处理结果</text>
+<polygon points="56,1237 274,1237 274,1237 276.091,1239.87 278.158,1242.73 280.18,1245.6 282.135,1248.47 284,1251.33 285.756,1254.2 287.383,1257.07 288.863,1259.93 290.18,1262.8 291.321,1265.67 292.271,1268.53 293.021,1271.4 293.563,1274.27 293.89,1277.13 294,1280 293.89,1282.87 293.563,1285.73 293.021,1288.6 292.271,1291.47 291.321,1294.33 290.18,1297.2 288.863,1300.07 287.383,1302.93 285.756,1305.8 284,1308.67 282.135,1311.53 280.18,1314.4 278.158,1317.27 276.091,1320.13 274,1323 56,1323 38,1280" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="166.0" y="1280.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">收到异常处理结果</text>
+<ellipse cx="166.0" cy="1430.0" rx="14.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<ellipse cx="166.0" cy="1430.0" rx="9.0" ry="9.0" fill="#000000" stroke="#000000" stroke-width="1.7"/>
+<rect x="330.0" y="408.8" width="72.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="366" y="420.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">反馈信息</text>
+<rect x="737.0" y="416.8" width="72.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="773" y="428.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">查询条件</text>
+<rect x="1145.0" y="366.8" width="24.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="1157" y="378.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">读</text>
+<rect x="1145.0" y="516.8" width="24.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="1157" y="528.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">读</text>
+<rect x="733.0" y="666.8" width="88.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="777" y="678.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">记录与证据</text>
+<rect x="736.0" y="1046.8" width="72.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="772" y="1058.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">核实结论</text>
+<rect x="1145.0" y="1046.8" width="24.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="1157" y="1058.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">写</text>
+<rect x="484.0" y="1246.8" width="136.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="552" y="1258.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">通信 · 处理结果</text>
+</svg>

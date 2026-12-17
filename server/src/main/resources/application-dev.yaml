@@ -1,0 +1,6 @@
+cubby:
+  dev:
+    oper-id: OP01
+    oper-password: ${CUBBY_DEV_OPER_PASSWORD:}
+    device-id: KIOSK-01
+    device-secret: ${CUBBY_DEV_DEVICE_SECRET:}

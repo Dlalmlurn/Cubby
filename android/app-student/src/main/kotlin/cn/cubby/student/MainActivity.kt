@@ -1,0 +1,40 @@
+package cn.cubby.student
+
+import android.app.Application
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import cn.cubby.core.ui.CubbyTheme
+import cn.cubby.core.ui.Page
+import cn.cubby.core.ui.PageNavigation
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.HiltAndroidApp
+
+@HiltAndroidApp
+class CubbyApp : Application()
+
+internal val pages = listOf(
+    Page("login", "登录"),
+    Page("pending", "待取首页"),
+    Page("identity", "身份码"),
+    Page("parcel", "包裹详情"),
+    Page("feedback", "异常反馈"),
+    Page("history", "取件记录"),
+    Page("send", "寄件首页"),
+    Page("create-order", "寄件下单"),
+    Page("order", "订单详情"),
+    Page("payment", "运费支付"),
+    Page("tracking", "物流详情"),
+    Page("profile", "个人中心"),
+    Page("notices", "消息通知"),
+)
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            CubbyTheme { PageNavigation("Cubby · 学生端", pages) }
+        }
+    }
+}

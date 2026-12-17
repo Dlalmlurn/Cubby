@@ -1,0 +1,25 @@
+import type { RouteRecordRaw } from 'vue-router'
+import PageShell from './pages/PageShell.vue'
+
+export const pages = [
+  { path: '/login', title: '登录' },
+  { path: '/inbound', title: '到件入库' },
+  { path: '/pickup', title: '取件与出库登记' },
+  { path: '/retention', title: '滞留提醒与超期' },
+  { path: '/send-handle', title: '寄件办理与揽收' },
+  { path: '/exceptions', title: '异常件调查处理' },
+  { path: '/returns', title: '拒收退件管理' },
+  { path: '/base-data', title: '货架库位与资费' },
+  { path: '/accounts', title: '账户与人员权限' },
+]
+
+export const templates = [
+  { path: '/print/pickup', title: '取件标签', component: () => import('./print/PickupLabel.vue') },
+  { path: '/print/waybill', title: '快递面单', component: () => import('./print/Waybill.vue') },
+]
+
+export const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: '/login' },
+  ...pages.map(({ path, title }) => ({ path, component: PageShell, props: { title } })),
+  ...templates.map(({ path, component }) => ({ path, component })),
+]

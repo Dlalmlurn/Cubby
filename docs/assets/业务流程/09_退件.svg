@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1492" height="842" viewBox="0 0 1492 842">
+<title>超期及拒收包裹退件</title><desc>校园驿站业务流程，按角色与系统职责分栏。</desc>
+<rect x="0" y="0" width="1492" height="842" fill="white" stroke="none" stroke-width="1"/>
+<rect x="6" y="6" width="1480" height="54" fill="#262626" stroke="#000000" stroke-width="1"/>
+<text x="16" y="33.0" font-family="Microsoft YaHei, sans-serif" font-size="30" font-weight="400" text-anchor="start" dominant-baseline="central" fill="white">超期及拒收包裹退件</text>
+<rect x="6" y="60" width="300" height="776" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="6" y="60" width="300" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="156.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">学生</text>
+<rect x="306" y="60" width="420" height="776" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="306" y="60" width="420" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="516.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">驿站工作人员</text>
+<rect x="726" y="60" width="420" height="776" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="726" y="60" width="420" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="936.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">驿站系统</text>
+<rect x="1146" y="60" width="340" height="776" fill="white" stroke="#000000" stroke-width="1.3"/>
+<rect x="1146" y="60" width="340" height="54" fill="#595959" stroke="#000000" stroke-width="1.3"/>
+<text x="1316.0" y="87.0" font-family="SimSun, Songti SC, serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="white">数据存储</text>
+<polyline points="156,288 156,400 397,400" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="397,400 386,396 386,404" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="936,242 936,400 635,400" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="635,400 646,404 646,396" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="516,450 516,600 796,600" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="796,600 785,596 785,604" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1076,600 1178,600" fill="none" stroke="#000000" stroke-width="1.8" stroke-dasharray="7 5"/>
+<polygon points="1178,600 1167,596 1167,604" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1076,600 1110,600 1110,780 1178,780" fill="none" stroke="#000000" stroke-width="1.8" stroke-dasharray="7 5"/>
+<polygon points="1178,780 1167,776 1167,784" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="936,656 936,766" fill="none" stroke="#000000" stroke-width="1.8"/>
+<polygon points="936,766 940,755 932,755" fill="#000000" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="56,192 254,192 254,192 256.091,195.2 258.158,198.4 260.18,201.6 262.135,204.8 264,208 265.756,211.2 267.383,214.4 268.863,217.6 270.18,220.8 271.321,224 272.271,227.2 273.021,230.4 273.563,233.6 273.89,236.8 274,240 273.89,243.2 273.563,246.4 273.021,249.6 272.271,252.8 271.321,256 270.18,259.2 268.863,262.4 267.383,265.6 265.756,268.8 264,272 262.135,275.2 260.18,278.4 258.158,281.6 256.091,284.8 254,288 56,288 38,240" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="156.0" y="229.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">App 包裹详情页</text>
+<text x="156.0" y="250.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">申请拒收</text>
+<polygon points="836,178 1036,178 1036,224.72 936,242 836,224.72" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="936.0" y="206.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">超期未取包裹</text>
+<polygon points="376,350 656,350 614,450 418,450" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="516.0" y="389.2" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">线下处理退件</text>
+<text x="516.0" y="410.8" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">完成后录入结果</text>
+<polygon points="796,544 1076,544 1076,656 796,656" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<text x="936.0" y="578.4" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">保存退件结果</text>
+<text x="936.0" y="600.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">状态：已退回</text>
+<text x="936.0" y="621.6" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">原因：超期／拒收</text>
+<polygon points="1178,572 1178,628 1178,628 1178.66,629.372 1180.65,630.731 1183.94,632.064 1188.5,633.358 1194.29,634.6 1201.26,635.778 1209.32,636.882 1218.42,637.899 1228.45,638.822 1239.33,639.641 1250.95,640.347 1263.19,640.934 1275.94,641.397 1289.08,641.731 1302.47,641.933 1316,642 1329.53,641.933 1342.92,641.731 1356.06,641.397 1368.81,640.934 1381.05,640.347 1392.67,639.641 1403.55,638.822 1413.58,637.899 1422.68,636.882 1430.74,635.778 1437.71,634.6 1443.5,633.358 1448.06,632.064 1451.35,630.731 1453.34,629.372 1454,628 1454,572" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<ellipse cx="1316.0" cy="572.0" rx="138.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<text x="1316.0" y="607.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">D1 包裹信息库</text>
+<polygon points="1178,752 1178,808 1178,808 1178.66,809.372 1180.65,810.731 1183.94,812.064 1188.5,813.358 1194.29,814.6 1201.26,815.778 1209.32,816.882 1218.42,817.899 1228.45,818.822 1239.33,819.641 1250.95,820.347 1263.19,820.934 1275.94,821.397 1289.08,821.731 1302.47,821.933 1316,822 1329.53,821.933 1342.92,821.731 1356.06,821.397 1368.81,820.934 1381.05,820.347 1392.67,819.641 1403.55,818.822 1413.58,817.899 1422.68,816.882 1430.74,815.778 1437.71,814.6 1443.5,813.358 1448.06,812.064 1451.35,810.731 1453.34,809.372 1454,808 1454,752" fill="white" stroke="#000000" stroke-width="1.7" stroke-linejoin="round"/>
+<ellipse cx="1316.0" cy="752.0" rx="138.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<text x="1316.0" y="787.0" font-family="SimSun, Songti SC, serif" font-size="18" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">D2 货架库位表</text>
+<ellipse cx="936.0" cy="780.0" rx="14.0" ry="14.0" fill="white" stroke="#000000" stroke-width="1.7"/>
+<ellipse cx="936.0" cy="780.0" rx="9.0" ry="9.0" fill="#000000" stroke="#000000" stroke-width="1.7"/>
+<rect x="260.0" y="366.8" width="72.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="296" y="378.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">拒收申请</text>
+<rect x="754.0" y="366.8" width="56.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="782" y="378.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">超期件</text>
+<rect x="646.0" y="566.8" width="72.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="682" y="578.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">处理结果</text>
+<rect x="1099.0" y="566.8" width="56.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="1127" y="578.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">写结果</text>
+<rect x="1086.0" y="746.8" width="72.0" height="22.4" fill="white" stroke="none" stroke-width="1"/>
+<text x="1122" y="758.0" font-family="SimSun, Songti SC, serif" font-size="16" font-weight="400" text-anchor="middle" dominant-baseline="central" fill="#000000">释放占用</text>
+</svg>

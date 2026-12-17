@@ -1,0 +1,50 @@
+name: cubby
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: cubby
+      POSTGRES_USER: cubby
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cubby-dev}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cubby -d cubby"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    environment:
+      MINIO_ROOT_USER: cubby
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-cubby-minio-dev}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/bitnami/minio/data
+  server:
+    build: ../server
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/cubby
+      DB_PASSWORD: ${DB_PASSWORD:-cubby-dev}
+      CUBBY_DEV_OPER_PASSWORD: ${CUBBY_DEV_OPER_PASSWORD:-}
+      CUBBY_DEV_DEVICE_SECRET: ${CUBBY_DEV_DEVICE_SECRET:-}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+  web:
+    build: ../web-staff
+    depends_on: [server]
+    ports:
+      - "127.0.0.1:8081:80"
+
+volumes:
+  pg-data:
+  minio-data:

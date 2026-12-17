@@ -1,0 +1,61 @@
+name: CI failure issue
+on:
+  workflow_run:
+    workflows: [Cubby CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  issues: write
+concurrency:
+  group: ci-failure-${{ github.event.workflow_run.workflow_id }}
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 记录主干构建失败
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          marker="<!-- cubby-ci:$WORKFLOW_ID -->"
+          numbers=$(gh api --paginate "repos/$GH_REPO/issues?labels=Bug,来源:CI&state=open&per_page=100" \
+            --jq ".[] | select(.pull_request == null and ((.body // \"\") | contains(\"$marker\"))) | .number")
+          if [[ -n "$numbers" ]]; then
+            gh issue comment "${numbers%%$'\n'*}" --body "main 提交 $COMMIT_SHA 再次失败。[查看运行]($RUN_URL)"
+          else
+            gh issue create --label Bug --label 来源:CI --label 状态/已提交 \
+              --title "[BUG] main 上的 Cubby CI 构建失败" --body-file - <<BODY
+          $marker
+          ### 来源
+          CI
+
+          ### 所属模块
+          待排查
+
+          ### 严重程度
+          待确认
+
+          ### 优先级
+          高
+
+          ### Bug类型
+          持续集成
+
+          ### 关联用例
+          待定位
+
+          ### 重现步骤
+          在 main 提交 $COMMIT_SHA 重跑 [Cubby CI]($RUN_URL)。
+
+          ### 预期结果
+          所有受影响的端通过构建和测试。
+
+          ### 实际结果
+          [工作流运行失败]($RUN_URL)
+          BODY
+          fi

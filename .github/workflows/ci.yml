@@ -1,0 +1,95 @@
+name: Cubby CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      server: ${{ steps.paths.outputs.server }}
+      web: ${{ steps.paths.outputs.web }}
+      android: ${{ steps.paths.outputs.android }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ -n "$BASE" ]]; then
+            start=$(git merge-base "$BASE" "$HEAD")
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            start=$BEFORE
+          elif [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]] &&
+               start=$(git merge-base "origin/$DEFAULT_BRANCH" "$HEAD"); then
+            echo "首次推送，按与默认分支的共同祖先筛选"
+          else
+            # 首次推送默认分支或旧提交不可达时检查完整树。
+            start=$(git hash-object -t tree /dev/null)
+          fi
+          for target in server web android; do
+            dir=$target
+            if [[ $target == web ]]; then dir=web-staff; fi
+            if git diff --quiet "$start" "$HEAD" -- "$dir/"; then
+              echo "$target=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "$target=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: server/pom.xml
+      - run: docker info
+      - run: mvn -B verify
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web-staff
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: npm
+          cache-dependency-path: web-staff/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-37.2 build-tools;36.0.0'
+      - run: ./gradlew assembleDebug testDebugUnitTest

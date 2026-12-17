@@ -1,0 +1,11 @@
+FROM maven:3.10.3-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY pom.xml .
+COPY src src
+RUN mvn -B -DskipTests package
+
+FROM eclipse-temurin:21.0.13.1_2-jre-noble
+WORKDIR /app
+COPY --from=build /src/target/cubby.jar .
+USER 10001
+ENTRYPOINT ["java", "-jar", "cubby.jar"]

@@ -1,0 +1,19 @@
+name: PR Issue
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+permissions: {}
+jobs:
+  issue:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 检查关联 Issue
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              body = json.load(event)["pull_request"]["body"] or ""
+          body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+          if not re.search(r"\b(?:Closes|Fixes|Refs)[ \t]+#[1-9]\d*\b", body, re.I):
+              raise SystemExit("请在 PR 正文填写 Closes #编号、Fixes #编号 或 Refs #编号")
+          PY
