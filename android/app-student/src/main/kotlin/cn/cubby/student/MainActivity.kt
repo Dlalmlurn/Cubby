@@ -43,6 +43,9 @@ class MainActivity : ComponentActivity() {
                     "pending" to { Pending(network) { network.logout(); signedIn = false } },
                     "payment" to { cn.cubby.student.sendhandle.Payment(network) { signedIn = false } },
                     "tracking" to { cn.cubby.student.sendhandle.Tracking(network) { signedIn = false } },
+                    "identity" to { cn.cubby.student.account.Identity(network) { network.logout(); signedIn = false } },
+                    "profile" to { cn.cubby.student.account.Profile(network) { network.logout(); signedIn = false } },
+                    "notices" to { cn.cubby.student.account.Notices(network) { network.logout(); signedIn = false } },
                 ))
                 else Login(network) { signedIn = true }
             }
