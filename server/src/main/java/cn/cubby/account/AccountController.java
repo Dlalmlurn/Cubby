@@ -32,10 +32,12 @@ public class AccountController implements JApi {
     private final PickupNotices notices;
     private final ParcelLedger ledger;
     private final String station;
+    private final IdentityCodes identity;
 
     AccountController(JdbcTemplate db, Clock clock, BCryptPasswordEncoder passwords, TransactionTemplate transactions,
             LoginSessions sessions, VerificationCodes codes, PickupNotices notices, ParcelLedger ledger,
-            @Value("${cubby.station.name}") String station) {
+            @Value("${cubby.station.name}") String station, IdentityCodes identity) {
+        this.identity = identity;
         this.db = db;
         this.clock = clock;
         this.passwords = passwords;
@@ -79,6 +81,30 @@ public class AccountController implements JApi {
         });
         return ResponseEntity.ok(new OperatorSessionsPost200Response(duty.profile(), sessions.sign(duty.ticket()))
                 .expiresAt(duty.ticket().expires()));
+    }
+
+    @Override
+    @AllowedRoles(USER)
+    public ResponseEntity<MeIdentityCodePost200Response> meIdentityCodePost() {
+        return ResponseEntity.ok(identity.issue(SecurityContextHolder.getContext().getAuthentication().getName()));
+    }
+
+    @Override
+    @AllowedRoles(OPERATOR)
+    public ResponseEntity<DevicesDeviceIdDisablePost200Response> devicesDeviceIdDisablePost(String deviceId) {
+        var disabled = transactions.execute(status -> {
+            var now = OffsetDateTime.now(clock).withNano(0);
+            var rows = db.query("""
+                    UPDATE device_credential SET disabled_time=coalesce(disabled_time,?)
+                    WHERE device_id=? RETURNING disabled_time
+                    """, (rs, n) -> rs.getTimestamp(1).toLocalDateTime().atZone(clock.getZone()).toOffsetDateTime(),
+                    now.toLocalDateTime(), deviceId);
+            if (rows.isEmpty()) throw new BusinessException(404, DEVICE_NOT_FOUND, "未找到设备，请核对设备编号！");
+            db.update("UPDATE auth_session SET revoked_time=? WHERE device_id=? AND revoked_time IS NULL",
+                    now.toLocalDateTime(), deviceId);
+            return rows.getFirst();
+        });
+        return ResponseEntity.ok(new DevicesDeviceIdDisablePost200Response(deviceId, disabled));
     }
 
     private boolean matches(String credential, Object hash) {
