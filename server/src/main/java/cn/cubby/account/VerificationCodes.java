@@ -87,12 +87,13 @@ class VerificationCodes {
 
     // 验码先独立提交，错误计数和消费都不能被后续业务回滚。
     @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = BusinessException.class)
-    public void consume(String mobile, String purpose, String code) {
+    public void consume(String mobile, String purpose, String code, String originalUser) {
         var rows = db.queryForList("SELECT * FROM verification_code WHERE mobile=? AND purpose=? FOR UPDATE",
                 mobile, purpose);
         var now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
         if (rows.isEmpty()) throw invalid();
         var row = rows.getFirst();
+        if (!java.util.Objects.equals(originalUser, row.get("original_user_id"))) throw invalid();
         if (row.get("consumed_time") != null || now.isBefore(((java.sql.Timestamp) row.get("sent_time")).toLocalDateTime())
                 || !now.isBefore(((java.sql.Timestamp) row.get("expire_time")).toLocalDateTime())) throw invalid();
         int attempts = ((Number) row.get("failed_attempts")).intValue();
