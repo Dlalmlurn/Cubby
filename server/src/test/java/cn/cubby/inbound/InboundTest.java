@@ -98,7 +98,7 @@ class InboundTest extends AcceptanceTest {
         String old = create(out).get("parcelId").asText();
         db.update("UPDATE parcel SET parcel_status=2 WHERE parcel_id=?",old);
         db.update("INSERT INTO pickup_record(parcel_id,pickup_method,oper_id,register_time) VALUES (?,3,'OP01','2026-06-01 11:00')",old);
-        assertThat(submit("parcels",out,staff,409).get("message").asText()).contains("11:00","交还快递员");
+        assertThat(submit("parcels",out,staff,409).get("message").asText()).contains("2026-06-01 11:00:00","交还快递员");
         var redelivery = data("TEST-A01C");
         redelivery.put("carrierName","圆通速递");
         String first = create(redelivery).get("parcelId").asText();
@@ -202,7 +202,13 @@ class InboundTest extends AcceptanceTest {
         assertThat(ledger("?carrierName=中通快递").get("total").asInt()).isOne();
         assertThat(ledger("?pendingShelving=true&pickupCode=01-2-0001").get("total").asInt()).isOne();
         request(get("/api/parcels?page=0"),staff,400);
-        assertThat(request(get("/api/me/parcels?status=READY"),user,200).get("total").asInt()).isEqualTo(2);
+        // TC-A01-05，评审 #11：未上架和已退回均不进待取列表，在架件显示货架层。
+        var ready = request(get("/api/me/parcels?status=READY"),user,200);
+        assertThat(ready.get("total").asInt()).isEqualTo(2);
+        for (var item : ready.get("items")) {
+            assertThat(item.path("currentLocation").asText()).isEqualTo("01 号货架第 2 层");
+            assertThat(item.path("pickupCode").asText()).startsWith("01-2-");
+        }
         assertThat(request(get("/api/me/parcels?status=READY"),register(OTHER),200).get("total").asInt()).isZero();
     }
 
@@ -353,7 +359,15 @@ class InboundTest extends AcceptanceTest {
         db.update("UPDATE parcel SET is_occupying=false WHERE waybill_no='P9'");
         db.update("UPDATE shelf_location SET stored_count=stored_count-1 WHERE layer_no=2");
         advance(73*3600);
-        register(OTHER);
+        String owner = register(OTHER);
+        // TC-A03-02，评审 #11：已移架仍按原码展示，位置为超期区。
+        var ready = request(get("/api/me/parcels?status=READY"),owner,200);
+        assertThat(ready.get("total").asInt()).isEqualTo(4);
+        for (var item : ready.get("items")) {
+            boolean moved = item.get("waybillNo").asText().equals("P9");
+            assertThat(item.path("currentLocation").asText()).isEqualTo(moved ? "超期区" : "01 号货架第 2 层");
+            if (moved) assertThat(item.path("pickupCode").asText()).isEqualTo("01-2-0005");
+        }
         advance(73*3600+60);
         submit("sessions",Map.of("mobile",OTHER,"code",code(OTHER,"LOGIN")),null,200);
         assertThat(count("parcel WHERE recipient_id IS NOT NULL")).isEqualTo(6);

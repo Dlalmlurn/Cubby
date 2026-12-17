@@ -5,6 +5,7 @@ import cn.cubby.api.model.*;
 import cn.cubby.common.BusinessException;
 import cn.cubby.common.external.SmsDelivery;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -96,6 +97,10 @@ class InboundService {
         }
     }
 
+    private String displayTime(LocalDateTime time) {
+        return ledger.time(time).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    }
+
     private void checkHistory(String carrier, String waybill, boolean confirmed) {
         var previous = ledger.latest(carrier, waybill);
         if (previous == null) return;
@@ -105,7 +110,7 @@ class InboundService {
             case 2 -> {
                 var dates = db.queryForList("SELECT register_time FROM pickup_record WHERE parcel_id=?",
                         LocalDateTime.class, previous.getParcelId());
-                String time = dates.isEmpty() ? "" : "于" + dates.getFirst().toString().replace('T',' ');
+                String time = dates.isEmpty() ? "" : "于" + displayTime(dates.getFirst());
                 throw new BusinessException(409,WAYBILL_PICKED_UP,
                         "该运单已" + time + "出库，不能重新入库，请交还快递员核查！",data);
             }
@@ -114,7 +119,7 @@ class InboundService {
                     var time = db.queryForObject("SELECT return_time FROM parcel WHERE parcel_id=?",
                             LocalDateTime.class, previous.getParcelId());
                     throw new BusinessException(409,RETURNED_BEFORE,
-                            "该运单曾于" + time.toString().replace('T',' ') + "退回，是否按再次到件登记？",data);
+                            "该运单曾于" + displayTime(time) + "退回，是否按再次到件登记？",data);
                 }
             }
         }
