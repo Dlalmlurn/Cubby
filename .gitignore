@@ -25,3 +25,4 @@ out/
 *.docx
 *.doc
 .~*
+web-staff/src/generated/

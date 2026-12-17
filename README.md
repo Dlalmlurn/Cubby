@@ -1,6 +1,6 @@
 # Cubby 校园快递收发系统
 
-Cubby 是面向校园驿站的五人课程设计项目。学生、自助出库机和工作人员共用一套 Java 服务及 PostgreSQL 数据库。当前版本提供可浏览的页面、接口草案、数据库迁移和测试工具。服务端已实现健康检查，业务接口、登录和扫码流程待开发。
+Cubby 是面向校园驿站的五人课程设计项目。学生、自助出库机和工作人员共用一套 Java 服务及 PostgreSQL 数据库。当前版本提供可浏览的页面、接口草案、数据库迁移和测试工具。服务端已接入工作人员上岗、学生注册与登录、设备认证和会话复核。
 
 | 使用端 | 入口 | 可浏览内容 |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Cubby 是面向校园驿站的五人课程设计项目。学生、自助出库�
 
 ### 先看工作人员端
 
-安装 Node.js 22.22.2。页面可独立运行，开发服务器将 `/api` 转发到本机 8080 端口。
+安装 Node.js 22.22.2、JDK 21 和 Maven。页面可独立运行，开发服务器将 `/api` 转发到本机 8080 端口。
 
 ```sh
 cd web-staff
@@ -37,6 +37,8 @@ npm run dev
 在仓库根目录执行以下命令，启动 PostgreSQL 16、MinIO、服务端及 Nginx。Web 地址为 <http://localhost:8081>，MinIO API 和控制台分别监听 9000、9001。默认账户和密码仅供本机开发，端口绑定在回环地址。
 
 ```sh
+read -rs -p "OP01 初始口令 " CUBBY_DEV_OPER_PASSWORD
+export CUBBY_DEV_OPER_PASSWORD
 docker compose -f deploy/docker-compose.yml up -d --build
 curl http://localhost:8080/api/health
 docker compose -f deploy/docker-compose.yml down
@@ -51,16 +53,16 @@ docker compose -f deploy/docker-compose.yml down
 ```sh
 cd server
 mvn -q verify
-java -jar target/cubby.jar
+java -jar target/cubby.jar --spring.profiles.active=dev
 ```
 
-Spring Boot 3 启动时由 Flyway 按 V1 至 V7 创建 [16 张表](docs/2-系统设计/2-数据库设计.md)，预置首位工作人员 OP01 的档案。迁移集成测试单独使用 Testcontainers，无 Docker 时自动跳过。MyBatis-Plus 预留数据访问层。Spring Security 为健康检查和认证入口放行，其他请求校验 Bearer JWT。可通过 `JWT_SECRET_BASE64` 配置至少 32 字节随机密钥的 Base64 编码，未配置时每次启动生成临时密钥。签发功能待开发。应用时间通过 `Clock` 注入，业务时区为上海。
+Spring Boot 3 启动时由 Flyway 按 V1 至 V7 创建 [16 张表](docs/2-系统设计/2-数据库设计.md)，预置首位工作人员 OP01 的档案。迁移集成测试单独使用 Testcontainers，无 Docker 时自动跳过。验收测试在 CI 强制使用 Testcontainers，本机缺少 Docker 默认跳过。仅在专用临时数据库上可用 `mvn -Dcubby.test.port=端口 verify`，该命令会清空本机 cubby_test 库的测试数据。Spring Security 为健康检查和认证入口放行，其他请求校验 Bearer JWT。可通过 `JWT_SECRET_BASE64` 配置至少 32 字节随机密钥的 Base64 编码，未配置时每次启动生成临时密钥。应用时间通过 `Clock` 注入，业务时区为上海。
 
-[开发配置](server/src/main/resources/application-dev.yaml)在 dev 环境读取 CUBBY_DEV_OPER_PASSWORD 和 CUBBY_DEV_DEVICE_SECRET。OP01 档案不含登录口令，凭据初始化与业务会话核验见[认证设计](docs/2-系统设计/1-总体结构设计.md#认证与会话)，随登录模块接入。
+[开发配置](server/src/main/resources/application-dev.yaml)在 dev 环境读取 CUBBY_DEV_OPER_PASSWORD 和 CUBBY_DEV_DEVICE_SECRET。OP01 档案不含登录口令，凭据初始化与业务会话核验见[认证设计](docs/2-系统设计/1-总体结构设计.md#认证与会话)。独立启动前导出上述环境变量。开发环境模拟短信验证码见服务端控制台，首次使用请先注册。
 
 ### Android 两个应用
 
-使用 JDK 21、Android SDK Platform 37.2、Build Tools 36.0.0 和仓库内 Gradle Wrapper。首次使用时按实际 SDK 位置创建本机配置。
+使用 Maven、JDK 21、Android SDK Platform 37.2、Build Tools 36.0.0 和仓库内 Gradle Wrapper。首次使用时按实际 SDK 位置创建本机配置。
 
 ```sh
 cd android
@@ -68,7 +70,13 @@ printf 'sdk.dir=%s\n' "$HOME/Android/Sdk" > local.properties
 ./gradlew assembleDebug testDebugUnitTest
 ```
 
+学生端调试默认使用 `http://10.0.2.2:8081/api/`，可通过 Gradle 属性 `-PcubbyApiUrl=https://主机/api/` 切换。生产包使用 HTTPS。
+
 在 Android Studio 打开 `android/`，选择 `app-student` 或 `app-kiosk` 运行。调试 APK 位于各应用的 `build/outputs/apk/debug/`。两个应用使用 Kotlin、Compose、Material 3 和 Hilt，最低 API 26。学生端目标 API 37，专用出库机为保留平板横屏请求使用目标 API 35。公共模块提供网络客户端、主题、导航和扫码接口。
+
+## 契约生成
+
+三端构建从 `api/openapi.yaml` 自动生成代码。服务端输出至 `server/target/generated-sources/openapi`，Web 输出至 `web-staff/src/generated`，Android 输出至 `android/core-network/build/generated/openapi`。单独生成可在 server 运行 `mvn generate-sources openapi-generator:generate@web openapi-generator:generate@android`。使用方式见[代码约定](docs/2-系统设计/1-总体结构设计.md#代码约定)。
 
 ## 目录导览
 

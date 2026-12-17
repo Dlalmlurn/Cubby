@@ -2,6 +2,8 @@ package cn.cubby.student
 
 import android.app.Application
 import android.os.Bundle
+import androidx.compose.runtime.*
+import cn.cubby.core.network.CubbyNetwork
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import cn.cubby.core.ui.CubbyTheme
@@ -33,8 +35,13 @@ internal val pages = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val network = CubbyNetwork(applicationContext, BuildConfig.API_URL)
         setContent {
-            CubbyTheme { PageNavigation("Cubby · 学生端", pages) }
+            CubbyTheme {
+                var signedIn by remember { mutableStateOf(network.hasSession()) }
+                if (signedIn) PageNavigation("Cubby · 学生端", pages.drop(1))
+                else Login(network) { signedIn = true }
+            }
         }
     }
 }

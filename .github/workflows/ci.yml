@@ -35,7 +35,7 @@ jobs:
           for target in server web android; do
             dir=$target
             if [[ $target == web ]]; then dir=web-staff; fi
-            if git diff --quiet "$start" "$HEAD" -- "$dir/"; then
+            if git diff --quiet "$start" "$HEAD" -- "$dir/" api/ server/pom.xml; then
               echo "$target=false" >> "$GITHUB_OUTPUT"
             else
               echo "$target=true" >> "$GITHUB_OUTPUT"
@@ -67,6 +67,12 @@ jobs:
         working-directory: web-staff
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: server/pom.xml
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22.22.2'

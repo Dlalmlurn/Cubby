@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "generate": "mvn -q -f ../server/pom.xml openapi-generator:generate@web",
+    "predev": "npm run generate",
+    "prebuild": "npm run generate",
+    "pretest": "npm run generate",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",

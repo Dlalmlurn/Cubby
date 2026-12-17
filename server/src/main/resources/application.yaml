@@ -65,3 +65,13 @@ cubby:
   mock:
     sms-fail: false
     sms-timeout-ms: 1000
+    payment-fail: false
+    waybill-fail: false
+    tracking-fail: false
+  schedule:
+    enabled: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    local-cache-scope: statement

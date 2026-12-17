@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Cubby 校园快递收发系统
   version: 0.1.0
-  description: 业务接口初稿。当前服务仅实现健康检查。
+  description: 三端共用接口，按模块逐步实现。
 servers:
   - url: /api
 tags:
@@ -5340,9 +5340,10 @@ components:
         pickupCode: {type: string}
         carrierName: {$ref: '#/components/schemas/InboundCarrier'}
         waybillNo: {type: string}
-      oneOf:
-      - required: [pickupCode]
-      - required: [carrierName, waybillNo]
+      allOf:
+        - oneOf:
+            - required: [pickupCode]
+            - required: [carrierName, waybillNo]
       description: 完整取件码，或柜台按快递公司和完整单号查找
     PickupTarget:
       type: object

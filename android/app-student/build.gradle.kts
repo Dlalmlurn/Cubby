@@ -14,8 +14,10 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        val baseUrl = providers.gradleProperty("cubbyApiUrl").orElse("http://10.0.2.2:8081/api/").get()
+        buildConfigField("String", "API_URL", "\"" + baseUrl + "\"")
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {
