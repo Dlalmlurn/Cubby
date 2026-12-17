@@ -16,7 +16,9 @@ Cubby 是面向校园驿站的五人课程设计项目。学生、自助出库�
 
 仓库负责人可用 [标签脚本](scripts/setup-labels.sh) 初始化 [Issue 标签](.github/labels.md)。[CI](.github/workflows/ci.yml) 按改动目录选择构建端，[PR 检查](.github/workflows/pr-check.yml)核对关联编号，[主干故障工作流](.github/workflows/ci-failure-issue.yml)记录失败运行。
 
-[代码评审](.github/workflows/review.yml)仅处理仓库内分支，普通 PR 开启或草稿转为待评审时执行，在 PR 评论中单独写 /review 可重审。配置仓库密钥 DEEPSEEK_API_KEY 后，[评审脚本](.github/scripts/review.py)向 DeepSeek 发送截断后的差异和相关模块的两篇文档。仓库变量 DEEPSEEK_BASE_URL 和 DEEPSEEK_MODEL 默认为 https://api.deepseek.com 和 deepseek-v4-flash。未配置密钥或模型服务不可用时记录并放行。模型输出无法解析时会留言并标记失败，发送 `/review` 可重试。一般及以上缺陷会开单并阻止通过。作者在 PR 正文逐条写 `Fixes #编号` 后推送修复，误报说明理由后关闭。推送只复核该 PR 未处理的评审单，不重新调用模型。分支保护使用 PR head 上的 `review` 提交状态。可在已合并的 PR 评论 `/review` 补评。
+[代码评审](.github/workflows/review.yml)仅处理仓库内分支，普通 PR 开启或草稿转为待评审时执行，在 PR 评论中单独写 /review 可重审。配置仓库密钥 DEEPSEEK_API_KEY 后，[评审脚本](.github/scripts/review.py)首轮只发送有长度限制的差异，要求标注新增行的位置和原文。逐条复核时只发送该条描述及引用行上下各 30 行代码。仓库变量 DEEPSEEK_BASE_URL 和 DEEPSEEK_MODEL 默认为 https://api.deepseek.com 和 deepseek-v4-flash。
+
+未配置密钥或首轮模型服务不可用时记录并放行。首轮输出无法解析时留言并标记失败，发送 `/review` 可重试。缺少有效引用、复核不成立或无法确认的疑点只列入总结。复核成立的轻微问题列入总结，一般及以上缺陷开单并阻止通过。作者在 PR 正文逐条写 `Fixes #编号` 后推送修复，误报附证据、打「误报」标签后关闭。推送只复核该 PR 未处理的评审单，不重新调用模型。分支保护使用 PR head 上的 `review` 提交状态。可在已合并的 PR 评论 `/review` 补评。
 
 ## 本地启动
 

@@ -1,4 +1,5 @@
 """TC-CI-01、TC-CI-02，回归 Bug #3。运行 python3 -m unittest discover -s .github/scripts。"""
+import base64
 import json
 import os
 import unittest
@@ -16,15 +17,21 @@ class ReviewTest(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
         self.bugs, self.comments = [], []
+        self.lines = [f"value = {i}" for i in range(1, 81)]
+        self.finding = dict(title="测试", severity="一般", module="公共", file="file", line=40,
+                            quote=self.lines[39], steps="步骤", expected="预期", actual="实际")
         api = patch.object(review, "github", side_effect=self.github)
         api.start()
         self.addCleanup(api.stop)
 
     def github(self, path, data=None, accept=None):
         if path == "pulls/2":
-            return "diff" if accept else self.pr
+            return self.pr
         if path.startswith("pulls/2/files?"):
-            return [{"filename": "file"}]
+            return [{"filename": "file", "sha": "abc",
+                     "patch": "@@ -38,3 +38,3 @@\n value = 38\n value = 39\n-old\n+value = 40"}]
+        if path == "git/blobs/abc":
+            return {"content": base64.b64encode("\n".join(self.lines).encode()).decode()}
         if path.startswith("issues?state=open&labels=bug"):
             return self.bugs
         if path == "issues":
@@ -59,9 +66,10 @@ class ReviewTest(unittest.TestCase):
             model.assert_not_called()
 
     def test_TC_CI_02_gate(self):
-        finding = dict(title="测试", severity="轻微", module="J", file="file", line=1,
-                       steps="步骤", expected="预期", actual="实际")
-        with patch.object(review, "review", return_value={"summary": "检查", "findings": [finding]}) as model:
+        finding = self.finding
+        finding["severity"] = "轻微"
+        with patch.object(review, "review", return_value={"summary": "检查", "findings": [finding]}) as model, \
+                patch.object(review, "model", return_value={"verdict": "成立", "reason": "条件成立"}):
             self.assertEqual(review.main(), 0)
             self.assertFalse(self.bugs)
             finding["severity"] = "一般"
@@ -88,3 +96,56 @@ class ReviewTest(unittest.TestCase):
             self.assertRegex(workflow, rf"(?m)^  {scope}: write$")
         self.assertIn("github.event.pull_request.base.sha || github.sha", workflow)
         self.assertIn("persist-credentials: false", workflow)
+
+    def test_TC_CI_04_isolated_verification(self):
+        findings = [dict(self.finding, title=name) for name in ("第一项", "第二项", "第三项")]
+        responses = [{"summary": "检查", "findings": findings},
+                     {"verdict": "不成立", "reason": "分支读反"},
+                     {"verdict": "不确定", "reason": "缺乏证据"},
+                     {"verdict": "成立", "reason": "可以复现"}]
+        replies = [{"choices": [{"message": {"content": json.dumps(value)}}]} for value in responses]
+        with patch.object(review, "request", side_effect=replies) as send:
+            self.assertEqual(review.main(), 1)
+        requests = [call.args[2] for call in send.call_args_list]
+        self.assertEqual(len(requests), 4)
+        payloads = [json.loads(req["messages"][1]["content"]) for req in requests]
+        self.assertEqual(list(payloads[0]), ["diff"])
+        self.assertIn("+40:value = 40", payloads[0]["diff"])
+        for finding, payload in zip(findings, payloads[1:]):
+            self.assertEqual(set(payload), {"finding", "code", "first_line"})
+            self.assertEqual(payload["finding"]["title"], finding["title"])
+            self.assertEqual(payload["first_line"], 10)
+            self.assertEqual(payload["code"].splitlines(), self.lines[9:70])
+        self.assertEqual([bug["title"] for bug in self.bugs], ["[BUG] 第三项"])
+        self.assertIn("可以复现", self.bugs[0]["body"])
+        doubts = self.comments[-1].split("### 未开单的疑点")[1]
+        self.assertIn("分支读反", doubts)
+        self.assertIn("缺乏证据", doubts)
+        self.assertNotIn("第三项", doubts)
+
+    def test_TC_CI_04_bad_evidence(self):
+        findings = [dict(self.finding, **change) for change in
+                    ({"quote": "伪造"}, {"file": "other"}, {"line": 39}, {"quote": " "}, {})]
+        del findings[-1]["quote"]
+        with patch.object(review, "model", return_value={"summary": "检查", "findings": findings}) as send:
+            self.assertEqual(review.main(), 0)
+            self.assertEqual(send.call_count, 1)
+        self.assertFalse(self.bugs)
+        self.assertEqual(self.comments[-1].count("- "), len(findings))
+
+    def test_TC_CI_04_unavailable_or_invalid_verdict(self):
+        failures = [TimeoutError(), {}, {"verdict": "成立", "reason": " "}, {"verdict": True, "reason": "?"}]
+        result = {"summary": "检查", "findings": [self.finding] * len(failures)}
+        with patch.object(review, "model", side_effect=[result, *failures]):
+            self.assertEqual(review.main(), 0)
+        self.assertFalse(self.bugs)
+        self.assertIn("### 未开单的疑点", self.comments[-1])
+        self.assertEqual(self.comments[-1].count("- "), len(failures))
+
+    def test_TC_CI_04_partial_patch(self):
+        change = {"filename": "file", "sha": "abc", "patch": "@@ -0,0 +1,2 @@\n+first\n+second"}
+        with patch.object(review, "DIFF_LIMIT", len("diff file\n@@ -0,0 +1,2 @@\n+1:first\n")):
+            diff, added, partial = review.numbered_diff([change])
+        self.assertTrue(partial)
+        self.assertNotIn("second", diff)
+        self.assertEqual(added, {("file", 1): "abc"})

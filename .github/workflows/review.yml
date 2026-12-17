@@ -51,7 +51,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
-      - name: 按章节评审或复核缺陷
+      - name: 评审差异并逐条核对引用，或检查待处理缺陷
         if: steps.origin.outputs.sha
         env:
           REVIEW_HEAD: ${{ steps.origin.outputs.sha }}
