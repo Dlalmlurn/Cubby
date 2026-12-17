@@ -11,6 +11,7 @@ create_labels() {
 }
 
 create_labels d73a4a Bug
+create_labels cfd3d7 误报
 create_labels 0e8a16 任务 需求变更
 create_labels 5319e7 来源:{CI,代码评审,系统测试}
 create_labels 1d76db 状态/{已提交,已确认,已解决,已关闭,重新打开}

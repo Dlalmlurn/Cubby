@@ -106,12 +106,12 @@ def issues_from_github(repo):
     return [item for page in json.loads(pages) for item in page]
 
 
-def bug_row(issue):
+def bug_row(issue, false_positives):
     fields = dict(re.findall(r"^### ([^\n]+)\n(.*?)(?=^### |\Z)",
                              (issue.get("body") or "").replace("\r", ""), re.M | re.S))
     fields = {k.strip(): v.strip() for k, v in fields.items() if v.strip() != "_No response_"}
     labels = [label["name"] if isinstance(label, dict) else label for label in issue.get("labels", [])]
-    if "pull_request" in issue or ("Bug" not in labels and not (
+    if "pull_request" in issue or ("bug" not in {label.lower() for label in labels} and not (
             fields.get("关联用例") and fields.get("重现步骤"))):
         return None
     for field, separator in (("来源", ":"), ("轮次", "/"), ("所属模块", "/"),
@@ -121,6 +121,9 @@ def bug_row(issue):
         if tag and not (field == "所属模块" and fields.get(field, "").startswith(tag + " ")):
             fields[field] = tag
         fields[field] = fields.get(field) or "未标注"
+    if "误报" in labels:
+        false_positives[fields["来源"]] += 1
+        return None
     state = next((tag.split("/", 1)[1] for tag in labels if tag.startswith("状态/")), "已提交")
     if issue["state"] == "closed":
         state = "已关闭"
@@ -142,21 +145,26 @@ def export_bugs(out, issues):
     set_widths(sheet, [14, 36, 26, 13, 12, 16, 55, 15, 18, 13, 18, 32, 16, 18, 16, 38, 16, 14])
     add_row(sheet, BUG_COLUMNS, True)
     totals = {field: Counter() for field in DIMENSIONS}
+    false_positives = Counter()
     for issue in issues:
-        if row := bug_row(issue):
+        if row := bug_row(issue, false_positives):
             add_row(sheet, row)
             for field, counts in totals.items():
                 counts[row[BUG_COLUMNS.index(field)]] += 1
     sheet.auto_filter.ref = sheet.dimensions
     summary = book.create_sheet("汇总")
     summary.freeze_panes = "A2"
-    set_widths(summary, [18, 24, 14])
-    add_row(summary, ["统计维度", "分类", "缺陷数"], True)
+    set_widths(summary, [18, 24, 14, 14])
+    add_row(summary, ["统计维度", "分类", "缺陷数", "误报数"], True)
     for field, counts in totals.items():
-        for value in DIMENSIONS[field] + sorted(counts.keys() - set(DIMENSIONS[field])):
-            index = add_row(summary, [field, value, counts[value]])
+        categories = set(counts)
+        if field == "来源":
+            categories.update(false_positives)
+        for value in DIMENSIONS[field] + sorted(categories - set(DIMENSIONS[field])):
+            errors = false_positives[value] if field == "来源" else None
+            index = add_row(summary, [field, value, counts[value], errors])
             summary.row_dimensions[index].height = 24
-    add_row(summary, ["总计", "全部 Bug", sheet.max_row - 1], True)
+    add_row(summary, ["总计", "所有来源", sheet.max_row - 1, sum(false_positives.values())], True)
     book.save(out / "BUG清单.xlsx")
 
 
