@@ -162,6 +162,7 @@ class AccountTest extends AcceptanceTest {
         assertThat(pickup.hasNonNull("parcel")).isFalse();
         assertThat(pickup.path("pickerRelation").asInt()).isOne();
         request(get("/api/me/parcels/P3"),proxy,404);
+        request(get("/api/send-orders/O1/tracking"),proxy,404);
         request(get("/api/accounts"),proxy,403);
         var csv = mvc.perform(get("/api/accounts/export").header("Authorization","Bearer "+staff)).andReturn().getResponse();
         assertThat(csv.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("138****0001").doesNotContain(MOBILE);
@@ -185,6 +186,22 @@ class AccountTest extends AcceptanceTest {
         }
         assertThat(all).hasSize(127);
         request(get(path+0),staff,400);
+    }
+
+    @Test @DisplayName("TC-J04-01 Bug #37 未读列表缩减后原页为空，总数能直接定位新末页")
+    void shrinkingPage() throws Exception {
+        var token = register(MOBILE);
+        db.update("""
+                INSERT INTO notice_message(recipient_id,event_key,title,content,created_time)
+                SELECT ?,'demo-'||i,'通知','内容','2026-06-01' FROM generate_series(1,41) i
+                """,user());
+        String path = "/api/me/notices?unreadOnly=true&pageSize=10&page=";
+        assertThat(request(get(path+5),token,200).path("items").size()).isOne();
+        db.update("UPDATE notice_message SET read_time=created_time WHERE split_part(event_key,'-',2)::int>12");
+        var old = request(get(path+5),token,200);
+        assertThat(old.path("items").size()).isZero();
+        assertThat(old.path("total").asInt()).isEqualTo(12);
+        assertThat(request(get(path+2),token,200).path("items").size()).isEqualTo(2);
     }
 
     @Test @DisplayName("TC-J04-01 消息隔离、同秒倒序与首次已读")
@@ -216,8 +233,8 @@ class AccountTest extends AcceptanceTest {
         parcels(1);
         db.update("UPDATE parcel SET recipient_id=?,shelved_time=null,is_occupying=false",user());
         db.update("""
-                UPDATE send_order SET order_status=2,arrival_time=order_time,identity_result=1,inspection_result=1,
-                actual_weight=1,actual_fee=10,pay_time=order_time,waybill_no='EMS1',collect_time=order_time WHERE order_id='O1'
+                UPDATE send_order SET order_status=1,arrival_time=order_time,identity_result=1,inspection_result=1,
+                actual_weight=1,actual_fee=10,pay_time=order_time,waybill_no='EMS1' WHERE order_id='O1'
                 """);
         db.update("UPDATE send_order SET order_status=3,cancel_reason=1 WHERE order_id='O2'");
         reset(sms);
@@ -225,10 +242,13 @@ class AccountTest extends AcceptanceTest {
             Thread.sleep(2000); return true;
         }).thenThrow(new IllegalStateException());
         for (int i=0;i<2;i++) submit("parcels/P1/shelving",Map.of("actualShelfNo","01","actualLayerNo",2),staff,200);
-        for (int i=0;i<2;i++) transactions.executeWithoutResult(tx -> {
-            notices.order("O1",SEND_COLLECTED);
-            notices.order("O2",SEND_TIMEOUT_CANCELLED);
-        });
+        for (int i=0;i<2;i++) {
+            var receipt = submit("send-orders/O1/collection",Map.of("carrierName","EMS","waybillNo","EMS1",
+                    "received",true),staff,200);
+            assertThat(receipt.path("repeated").asBoolean()).isEqualTo(i==1);
+        }
+        assertThat(count("send_order WHERE order_id='O1' AND order_status=2")).isOne();
+        for (int i=0;i<2;i++) transactions.executeWithoutResult(tx -> notices.order("O2",SEND_TIMEOUT_CANCELLED));
         assertThat(count("notice_message")).isEqualTo(3);
         verify(sms,times(3)).send(eq(MOBILE),anyString());
     }
@@ -251,5 +271,27 @@ class AccountTest extends AcceptanceTest {
         assertThat(count("auth_session WHERE workstation_id='W1' AND revoked_time IS NULL")).isOne();
         assertThat(db.queryForObject("SELECT inbound_oper_id FROM parcel",String.class)).isEqualTo("OP01");
         assertThat(next.at("/operator/operId").asText()).isEqualTo(id);
+        var receipt = submit("parcels",Map.of("waybillNo","TEST-J05-2","carrierName","EMS","recipientMobile",MOBILE,
+                "shelfNo","01","layerNo",2,"packagingStatus",0),next.path("accessToken").asText(),201);
+        assertThat(receipt.at("/parcel/inboundOperId").asText()).isEqualTo(id);
+        assertThat(db.queryForObject("SELECT inbound_oper_id FROM parcel WHERE parcel_id='P1'",String.class)).isEqualTo("OP01");
+    }
+
+    @Test @DisplayName("TC-J03-01 本人反馈仅显示自己的材料和公开结论")
+    void feedback() throws Exception {
+        var token = register(MOBILE);
+        var other = register("13800000002");
+        parcels(1);
+        db.update("UPDATE parcel SET recipient_id=?,exception_type=0,exception_status=3,exception_record='内部',responsible_party='值班员'",user());
+        db.update("""
+                INSERT INTO exception_event(parcel_id,event_time,source,action,user_id,oper_id,exception_type,text,pending,handling)
+                VALUES ('P1','2026-06-01','USER','REPORT',?,null,0,'本人材料','NONE',null),
+                       ('P1','2026-06-01','STAFF','INVESTIGATE',null,'OP01',0,'内部经过','NONE',null),
+                       ('P1','2026-06-01','STAFF','CLOSE',null,'OP01',0,'公开结论','NONE','ONLY')
+                """,user());
+        var result = request(get("/api/me/feedbacks"),token,200);
+        assertThat(result.path("total").asInt()).isOne();
+        assertThat(result.toString()).contains("本人材料","公开结论").doesNotContain("内部","值班员","responsibleParty");
+        assertThat(request(get("/api/me/feedbacks"),other,200).path("total").asInt()).isZero();
     }
 }

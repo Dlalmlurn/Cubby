@@ -57,7 +57,8 @@ public class BusinessNotices {
     /** B02 首次出库后调用。未绑定的包裹没有 App 接收人，仅在新登记时发短信。 */
     public Long pickedUp(String parcelId, boolean lost) {
         var row = db.queryForMap("""
-                SELECT p.recipient_id,p.recipient_mobile,r.pickup_method,r.register_time FROM parcel p
+                SELECT p.recipient_id,p.recipient_mobile,p.carrier_name,right(p.waybill_no,4) tail,
+                       r.pickup_method,r.register_time,r.picker_relation FROM parcel p
                 JOIN pickup_record r USING(parcel_id) WHERE parcel_id=? AND parcel_status=2 FOR UPDATE OF p
                 """,parcelId);
         int method = ((Number)row.get("pickup_method")).intValue();
@@ -67,7 +68,10 @@ public class BusinessNotices {
             case 1 -> "工作人员扫码出库";
             default -> "补登出库";
         };
-        String content = "包裹 " + parcelId + "，" + action + "，" + row.get("register_time");
+        String relation = row.get("picker_relation")==null ? "" :
+                ((Number)row.get("picker_relation")).intValue()==0 ? "（本人）" : "（代取）";
+        String content = row.get("carrier_name") + " 运单尾号 " + row.get("tail") + "，包裹 " + parcelId
+                + "，" + action + relation + "，" + row.get("register_time");
         String mobile = (String)row.get("recipient_mobile");
         if (row.get("recipient_id") == null) {
             afterCommit(mobile,content);

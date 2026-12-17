@@ -17,12 +17,20 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.GET
+import retrofit2.http.Query
 
 // 公共客户端对发码入口默认匿名，换绑须显式携带原登录会话。
 internal interface RebindApi {
     @POST("verification-codes")
     suspend fun send(@Header("Authorization") auth: String,
                      @Body input: VerificationCodesPostRequest): Response<VerificationCodesPost200Response>
+}
+
+// Retrofit 默认会把生成枚举的 _0、_1 直接写进查询串，契约要求这里传数字。
+internal interface OrderCounts {
+    @GET("send-orders?page=1&pageSize=1")
+    suspend fun count(@Query("status") status: Int): Response<SendPage>
 }
 
 @Composable
@@ -48,10 +56,8 @@ internal fun Profile(net: CubbyNetwork, logout: () -> Unit) {
             val pending = net.request { net.accounts.meParcelsGet(1, 1, "READY") }.total
             val count = net.request { net.accounts.meFeedbacksGet(1, 1) }.total
             stats = "待取 $pending 件　反馈 $count 条"
-            val orders = net.retrofit.create(DApi::class.java)
-            val active = listOf(DApi.StatusSendOrdersGet._0, DApi.StatusSendOrdersGet._1).sumOf {
-                net.request { orders.sendOrdersGet(it, 1, 1) }.total
-            }
+            val orders = net.retrofit.create(OrderCounts::class.java)
+            val active = net.request { orders.count(0) }.total + net.request { orders.count(1) }.total
             stats += "　进行中订单 $active 笔"
         } catch (e: ApiFailure) { if (name.isEmpty() || !net.hasSession()) failure(e) }
     }
@@ -158,17 +164,27 @@ internal fun Notices(net: CubbyNetwork, logout: () -> Unit) {
     var opened by remember { mutableStateOf<Notice?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     fun fail(e: ApiFailure) { if (!net.hasSession()) logout() else error = e.message.orEmpty() }
-    LaunchedEffect(page, unread, refresh) {
+    // 只由用户操作发起加载。请求中更新实际页码不会再次触发 LaunchedEffect。
+    LaunchedEffect(unread, refresh) {
         error = ""
-        try { data = net.request { net.accounts.meNoticesGet(page,10,unread) }
-            if (data?.items?.isEmpty() == true && page > 1) page--
+        val target = page
+        val onlyUnread = unread
+        data = null
+        try {
+            val first = net.request { net.accounts.meNoticesGet(target,10,onlyUnread) }
+            val last = (first.total.coerceAtLeast(1) - 1) / 10 + 1
+            val actual = minOf(target,last)
+            data = if (first.total > 0 && actual < target && first.items.isEmpty()) {
+                net.request { net.accounts.meNoticesGet(actual,10,onlyUnread) }
+            } else first
+            page = actual
         } catch (e: ApiFailure) { fail(e) }
     }
     Text("消息通知", style = MaterialTheme.typography.headlineSmall)
     TextButton({ unread = !unread; page = 1 }) { Text(if (unread) "显示全部" else "只看未读") }
     if (error.isNotEmpty()) Text(error)
     LazyColumn(Modifier.fillMaxWidth()) {
-        if (data?.total == 0) item { Text("暂无消息") }
+        if (data?.items?.isEmpty() == true) item { Text("暂无消息") }
         data?.items?.groupBy { it.createdTime.orEmpty().take(10) }?.forEach { (date, list) ->
             item { Text(date, Modifier.padding(vertical = 8.dp)) }
             items(list) { notice ->
@@ -188,7 +204,7 @@ internal fun Notices(net: CubbyNetwork, logout: () -> Unit) {
                 }
             }
         }
-        item { Pager(page,data?.total ?: 0) { page = it } }
+        item { Pager(page,data?.total ?: 0) { page = it; refresh++ } }
     }
     opened?.let { notice ->
         AlertDialog(onDismissRequest = { opened = null }, title = { Text(notice.title.orEmpty()) },

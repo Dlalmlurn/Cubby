@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import cn.cubby.core.network.*
 import cn.cubby.generated.models.*
 import java.time.Duration
+import java.time.DateTimeException
 import java.time.OffsetDateTime
 import kotlinx.coroutines.delay
 
@@ -71,8 +72,16 @@ internal fun Identity(net: CubbyNetwork, logout: () -> Unit) {
             while (true) {
                 val start = SystemClock.elapsedRealtime()
                 val ticket = net.request { net.accounts.meIdentityCodePost() }
-                val end = start + Duration.between(OffsetDateTime.parse(ticket.issuedAt),
-                    OffsetDateTime.parse(ticket.expiresAt)).toMillis()
+                val lifetime = Duration.between(OffsetDateTime.parse(ticket.issuedAt),
+                    OffsetDateTime.parse(ticket.expiresAt))
+                if (lifetime < Duration.ofSeconds(1) || lifetime > Duration.ofSeconds(60)) {
+                    throw DateTimeException("Invalid pickup code lifetime")
+                }
+                val end = start + lifetime.toMillis()
+                if (end <= SystemClock.elapsedRealtime()) {
+                    error = "身份码已过期，请刷新"
+                    return@LaunchedEffect
+                }
                 code = ticket.identityCode
                 while (true) {
                     val left = end - SystemClock.elapsedRealtime()
@@ -82,6 +91,9 @@ internal fun Identity(net: CubbyNetwork, logout: () -> Unit) {
                 }
                 code = ""
             }
+        } catch (e: DateTimeException) {
+            code = ""
+            error = "身份码时间异常，请刷新"
         } catch (e: ApiFailure) {
             if (!net.hasSession()) logout() else error = e.message.orEmpty()
         }
