@@ -21,6 +21,7 @@ export const templates = [
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/login' },
   { path: '/login', component: () => import('./pages/Login.vue') },
-  ...pages.slice(1).map(({ path, title }) => ({ path, component: PageShell, props: { title } })),
+  { path: '/inbound', component: () => import('./pages/inbound/Inbound.vue') },
+  ...pages.slice(2).map(({ path, title }) => ({ path, component: PageShell, props: { title } })),
   ...templates.map(({ path, component }) => ({ path, component })),
 ]

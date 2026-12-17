@@ -1,0 +1,51 @@
+main:has(.inbound) { min-width: 0; padding: clamp(16px, 2vw, 36px); }
+.inbound { color: #1e3534; font-size: 14px; max-width: 1480px; margin: auto; }
+.inbound * { box-sizing: border-box; }
+.inbound .overview { display: grid; grid-template-columns: 2fr repeat(3, 1fr); align-items: center; padding: 24px 28px; background: #133f38; color: white; border-radius: 14px; }
+.inbound .overview div + div { border-left: 1px solid #ffffff30; padding-left: 18%; }
+.inbound .overview span, .inbound .overview small { color: #c3dcd3; }
+.inbound .overview b { display: block; font: 650 28px system-ui; font-variant-numeric: tabular-nums; }
+.inbound [role=status] { color: #176758; padding: 10px 14px; position: sticky; top: 0; background: #e3f2ed; border-radius: 8px; z-index: 1; }
+.inbound .problem { color: #ad331e; background: #fff1ea; }
+.inbound .work { display: grid; gap: 18px; grid-template-columns: minmax(360px, 5fr) minmax(340px, 6fr); }
+.inbound section,.inbound dialog { border: 1px solid #d9e5e1; padding: 20px; background: white; border-radius: 12px; min-width: 0; }
+.inbound h2 { margin: 0 0 16px; padding-bottom: 12px; font-size: 18px; border-bottom: 1px solid #e8efea; }
+.inbound small { font-size: 13px; color: #5b716d; font-weight: normal; margin-left: 6px; }
+.inbound fieldset { min-width: 0; border: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+.inbound .wide { grid-column: 1/-1; }
+.inbound label { min-width: 0; }
+.inbound button, .inbound input:not([type=checkbox]), .inbound select { color: inherit; min-width: 0; font: inherit; border-radius: 7px; border: 1px solid #cad9d5; background: #fff; padding: 9px 12px; }
+.inbound label input:not([type=checkbox]),.inbound label select { display: block; width: 100%; margin-top: 6px; }
+.inbound :focus-visible { outline: 2px solid #2e907e; outline-offset: 1px; }
+.inbound button { cursor: pointer; font-weight: 550; }
+.inbound button.primary { background: #156455; color: #fff; border-color: #156455; }
+.inbound button:hover:not(:disabled) { border-color: #056455; filter: brightness(.95); }
+.inbound button:disabled { opacity: .5; cursor: default; }
+.inbound .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inbound .actions input:first-child,.inbound .work .actions .primary { flex: 1; }
+.inbound .chosen { padding: 12px; background: #f5f8f7; border-radius: 8px; font-weight: 600; }
+.inbound .shelves { display: grid; grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); gap: 8px; max-height: 280px; overflow: auto; margin-bottom: 16px; }
+.inbound .shelves button { display: flex; justify-content: space-between; }
+.inbound .shelves [aria-pressed=true] { color: #10594c; border-color: #146c5d; background: #e1f3ed; }
+.inbound .ticket, .inbound .records, .inbound form+form, .inbound .pager { margin-top: 16px; }
+.inbound .scroll { overflow-x: auto; margin-top: 14px; }
+.inbound table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }
+.inbound th, .inbound td { padding: 11px 8px; white-space: nowrap; border-bottom: 1px solid #e3ebe8; }
+.inbound th { background: #f3f7f5; color: #48605b; }
+.inbound td button { font-size: 12px; padding: 6px; margin: 2px; }
+.inbound td b { color: #126150; font: bold 15px monospace; }
+.inbound .pager { justify-content: flex-end; }
+.inbound dialog { max-width: min(90vw, 680px); }
+.inbound dialog::backdrop { background: #0c282980; }
+.inbound dialog img { width: 100%; display: block; margin-bottom: 12px; }
+@media (max-width: 1060px) { .inbound .work { grid-template-columns: 1fr; } }
+@media print {
+  body:has(.ticket) * { visibility: hidden; }
+  body:has(.ticket) .ticket, body:has(.ticket) .ticket * { visibility: visible; }
+  .inbound .work { display: block; }
+  .inbound > :not(.work), .inbound .work > section:last-child, .inbound h2, .inbound form { display: none; }
+}
+
+.inbound .file-button { display: block; padding: 10px; text-align: center; color: #156455; background: #f6faf9; border: 1px dashed #98b7b0; border-radius: 7px; margin-top: 6px; cursor: pointer; }
+.inbound .file-input { position: absolute; clip-path: inset(50%); height: 1px; max-width: 1px; }
+.inbound label:focus-within .file-button { outline: 2px solid #156455; }

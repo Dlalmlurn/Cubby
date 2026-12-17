@@ -1,6 +1,6 @@
 # Cubby 校园快递收发系统
 
-Cubby 是面向校园驿站的五人课程设计项目。学生、自助出库机和工作人员共用一套 Java 服务及 PostgreSQL 数据库。当前版本提供可浏览的页面、接口草案、数据库迁移和测试工具。服务端已接入工作人员上岗、学生注册与登录、设备认证和会话复核。
+Cubby 是面向校园驿站的五人课程设计项目。学生、自助出库机和工作人员共用一套 Java 服务及 PostgreSQL 数据库。当前版本提供可浏览的页面、接口草案、数据库迁移和测试工具。服务端已接入工作人员上岗、学生注册与登录、设备认证和会话复核。到件登记、上架、台账与学生端待取首页已接入真实服务。
 
 | 使用端 | 入口 | 可浏览内容 |
 | --- | --- | --- |
@@ -41,10 +41,19 @@ read -rs -p "OP01 初始口令 " CUBBY_DEV_OPER_PASSWORD
 export CUBBY_DEV_OPER_PASSWORD
 docker compose -f deploy/docker-compose.yml up -d --build
 curl http://localhost:8080/api/health
+# 在空白演示库增加示例库位。正式库位由 G 模块维护。
+docker compose -f deploy/docker-compose.yml exec -T postgres psql -U cubby -d cubby \
+  -c "INSERT INTO shelf_location(shelf_no,layer_no) VALUES ('01',1),('01',2) ON CONFLICT DO NOTHING"
 docker compose -f deploy/docker-compose.yml down
 ```
 
-服务启动后健康检查返回 `status` 为 `UP` 和当前时间。最后一行用于停止服务，保留数据卷。MinIO 预留给照片存储，当前未接入业务。
+服务启动后健康检查返回 `status` 为 `UP` 和当前时间。最后一行用于停止服务，保留数据卷。MinIO 预留。入库 JPEG、PNG 原图存放在服务端文件系统，Compose 挂载 inbound-photos 卷，独立启动默认使用 `~/.cubby/inbound`，可用 CUBBY_PHOTO_DIRECTORY 更改。单张限制 10 MB、2500 万像素。照片按包裹编号及引用授权读取，备份时应同时保留数据库和照片卷。
+
+### 到件联调
+
+用 OP01 和首次初始化的口令上岗，选中已配置的库位。登记时只保留编号，确认实物位置后在“确认上架”扫取件码或从待上架台账逐件办理。学生用相同号码注册或登录后，刷新待取首页。标签用 CODE128，演示请使用数字或英文字母货架号。
+
+浏览器到件测试连接本机 8080 的独立测试服务，需有 OP01、01 号架第 2 层，并为 Playwright 导出相同的 CUBBY_DEV_OPER_PASSWORD。测试会写入新运单和照片。未设置口令时本机仅执行导航测试。CI 的 web 作业自动启用临时数据库和服务。扫码枪、相机和纸质打印留给系统测试。
 
 ### 独立运行服务端
 
