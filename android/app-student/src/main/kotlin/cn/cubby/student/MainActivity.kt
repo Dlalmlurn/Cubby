@@ -39,7 +39,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             CubbyTheme {
                 var signedIn by remember { mutableStateOf(network.hasSession()) }
-                if (signedIn) PageNavigation("Cubby · 学生端", pages.drop(1))
+                if (signedIn) PageNavigation("Cubby · 学生端", pages.drop(1), content = mapOf(
+                    "pending" to { Pending(network) { network.logout(); signedIn = false } },
+                ))
                 else Login(network) { signedIn = true }
             }
         }

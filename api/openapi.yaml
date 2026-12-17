@@ -60,6 +60,25 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/StaffOnly' }
         '500': { $ref: '#/components/responses/InboundFailure' }
+  /parcels/{parcelId}/inbound-photos/{photoRef}:
+    get:
+      tags: [A]
+      summary: 工作人员按包裹编号和已关联的照片引用查看原图
+      parameters:
+        - {name: parcelId, in: path, required: true, schema: {type: string}}
+        - {name: photoRef, in: path, required: true, schema: {$ref: '#/components/schemas/PhotoRef'}}
+      responses:
+        '200':
+          description: 原始现场照片
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+        '400': { $ref: '#/components/responses/InboundInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/StaffOnly' }
+        '404': { $ref: '#/components/responses/ParcelMissing' }
   /parcels:
     post:
       tags: [A]
@@ -5159,7 +5178,7 @@ components:
       minLength: 1
       maxLength: 500
       description: 上传成功后返回的文件标识，原样提交
-      example: inbound/2026/12/17/abc.jpg
+      example: 2f52ff55-b3f0-4de3-9d8e-87e462bb205e.jpg
     InboundRequest:
       type: object
       additionalProperties: false
@@ -5989,6 +6008,7 @@ components:
       properties:
         parcelId: {type: string}
         parcelStatus: {type: integer}
+        packagingStatus: {type: integer, description: 0 完好或 1 破损}
         carrierName: {type: string}
         waybillNo: {type: string}
         pickupCode: {type: string}

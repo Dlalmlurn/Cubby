@@ -13,7 +13,10 @@ import androidx.navigation.compose.rememberNavController
 data class Page(val route: String, val title: String)
 
 @Composable
-fun PageNavigation(appTitle: String, pages: List<Page>, kiosk: Boolean = false) {
+fun PageNavigation(
+    appTitle: String, pages: List<Page>, kiosk: Boolean = false,
+    content: Map<String, @Composable () -> Unit> = emptyMap(),
+) {
     val nav = rememberNavController()
     Scaffold { insets ->
         NavHost(nav, pages.first().route, Modifier.padding(insets)) {
@@ -42,6 +45,11 @@ fun PageNavigation(appTitle: String, pages: List<Page>, kiosk: Boolean = false) 
                                     }
                                 }
                             }
+                        }
+                        val screen = content[page.route]
+                        if (screen != null) {
+                            screen()
+                            return@Column
                         }
                         Spacer(Modifier.weight(1f))
                         Text(page.title, style = MaterialTheme.typography.headlineLarge)

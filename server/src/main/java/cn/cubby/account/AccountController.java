@@ -1,6 +1,7 @@
 package cn.cubby.account;
 
 import cn.cubby.api.JApi;
+import cn.cubby.inbound.ParcelLedger;
 import cn.cubby.api.model.*;
 import cn.cubby.common.BusinessException;
 import java.time.Clock;
@@ -27,10 +28,11 @@ public class AccountController implements JApi {
     private final LoginSessions sessions;
     private final VerificationCodes codes;
     private final PickupNotices notices;
+    private final ParcelLedger ledger;
     private final String station;
 
     AccountController(JdbcTemplate db, Clock clock, BCryptPasswordEncoder passwords, TransactionTemplate transactions,
-            LoginSessions sessions, VerificationCodes codes, PickupNotices notices,
+            LoginSessions sessions, VerificationCodes codes, PickupNotices notices, ParcelLedger ledger,
             @Value("${cubby.station.name}") String station) {
         this.db = db;
         this.clock = clock;
@@ -39,6 +41,7 @@ public class AccountController implements JApi {
         this.sessions = sessions;
         this.codes = codes;
         this.notices = notices;
+        this.ledger = ledger;
         this.station = station;
     }
 
@@ -118,6 +121,12 @@ public class AccountController implements JApi {
     @Override
     public ResponseEntity<AccountSession> sessionsPost(SessionsPostRequest request) {
         return ResponseEntity.ok(student(request.getMobile(), request.getCode(), false, null));
+    }
+
+    @Override
+    public ResponseEntity<MeParcelsGet200Response> meParcelsGet(Integer page, Integer pageSize, String status) {
+        String id = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ResponseEntity.ok(ledger.mine(id, page, pageSize, status));
     }
 
     private AccountSession student(String input, String code, boolean register, String name) {

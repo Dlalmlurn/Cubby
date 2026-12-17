@@ -34,8 +34,11 @@ class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http, ApiErrors errors) throws Exception {
         AuthenticationEntryPoint login = (req, res, ex) ->
                 errors.write(res, 401, ErrorCode.UNAUTHORIZED, "请重新登录！");
-        AccessDeniedHandler denied = (req, res, ex) ->
-                errors.write(res, 403, ErrorCode.FORBIDDEN, "无操作权限");
+        AccessDeniedHandler denied = (req, res, ex) -> {
+            if (req.getRequestURI().matches("/api/(inbound-photos|parcels(/pickup-suffix|/[^/]+/(label|shelving|inbound-photos/[^/]+))?)")) {
+                errors.write(res, 403, ErrorCode.STAFF_ONLY, "当前账户无权办理到件业务！");
+            } else errors.write(res, 403, ErrorCode.FORBIDDEN, "无操作权限");
+        };
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
