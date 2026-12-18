@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MultipartFile;
 
 import static cn.cubby.common.AllowedRoles.Role.OPERATOR;
 import static cn.cubby.common.AllowedRoles.Role.USER;
@@ -30,10 +31,12 @@ import static cn.cubby.common.ErrorCode.*;
 @RequestMapping("/api")
 public class BasedataController implements GApi {
     private final ShelfService shelves;
+    private final ShelfImportService imports;
     private final TariffService tariffs;
 
-    BasedataController(ShelfService shelves, TariffService tariffs) {
+    BasedataController(ShelfService shelves, ShelfImportService imports, TariffService tariffs) {
         this.shelves = shelves;
+        this.imports = imports;
         this.tariffs = tariffs;
     }
 
@@ -74,6 +77,12 @@ public class BasedataController implements GApi {
     @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
     public ResponseEntity<ShelfKey> shelfLocationsRemovePost(ShelfKey shelfKey) {
         return ResponseEntity.ok(shelves.remove(shelfKey));
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<ShelfLocationsImportsPost200Response> shelfLocationsImportsPost(MultipartFile file) {
+        return ResponseEntity.ok(imports.importFile(file));
     }
 
     @Override

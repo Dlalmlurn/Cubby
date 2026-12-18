@@ -9,7 +9,7 @@ export const pages = [
   { path: '/send-handle', title: '寄件办理与揽收' },
   { path: '/exceptions', title: '异常件调查处理', component: () => import('./pages/exception/Investigation.vue') },
   { path: '/returns', title: '拒收退件管理' },
-  { path: '/base-data', title: '货架库位与资费' },
+  { path: '/base-data', title: '货架库位与资费', component: () => import('./pages/basedata/Basedata.vue') },
   { path: '/accounts', title: '账户与人员权限', component: () => import('./pages/account/Accounts.vue') },
 ]
 
