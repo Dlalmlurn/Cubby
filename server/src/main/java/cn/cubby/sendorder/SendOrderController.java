@@ -80,9 +80,6 @@ public class SendOrderController implements DApi {
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     ResponseEntity<Body> failed(Exception ex, HttpServletRequest request) {
         LoggerFactory.getLogger(getClass()).error("寄件业务提交失败", ex);
-        if (request.getRequestURI().endsWith("/quote")) {
-            return ResponseEntity.status(500).body(new Body(ORDER_CREATE_FAILED, "下单失败，请重试！"));
-        }
         return ResponseEntity.status(500).body(new Body(ORDER_CREATE_FAILED, "下单失败，请重试！"));
     }
 

@@ -426,4 +426,150 @@ class SendOrderTest extends AcceptanceTest {
         assertThat(otherAddresses).hasSize(1);
         assertThat(otherAddresses.get(0).path("receiverName").asText()).isEqualTo("戊");
     }
+
+    @Test
+    @DisplayName("D01 补充：地区全部被拒、小数续重进位、零续价、超上限与损坏条件")
+    void quoteAdditionalRules() throws Exception {
+        String user = register("13800000000");
+        var regionAll = submit("send-orders/quote", quoteBody("中通快递", "文件", "全部", null), user, 400);
+        assertThat(regionAll.path("code").asText()).isEqualTo("INVALID_REGION");
+        assertThat(regionAll.path("message").asText()).isEqualTo("请先选择收件地区！");
+
+        seedTariff("圆通速递", "{\"region\":\"浙江省\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"STEP\",\"firstKg\":\"1.000\",\"firstPrice\":\"8.00\",\"stepKg\":\"0.3\",\"stepPrice\":\"1.00\"}", true);
+        var carry = submit("send-orders/quote", quoteBody("圆通速递", "文件", "浙江省", "1.31"), user, 200);
+        assertThat(carry.path("estimatedFee").asText()).isEqualTo("10.00");
+        var exact = submit("send-orders/quote", quoteBody("圆通速递", "文件", "浙江省", "1.3"), user, 200);
+        assertThat(exact.path("estimatedFee").asText()).isEqualTo("9.00");
+        var first = submit("send-orders/quote", quoteBody("圆通速递", "文件", "浙江省", "1.0"), user, 200);
+        assertThat(first.path("estimatedFee").asText()).isEqualTo("8.00");
+
+        seedTariff("韵达快递", "{\"region\":\"浙江省\",\"itemType\":\"衣物\"}",
+                "{\"mode\":\"STEP\",\"firstKg\":\"1.000\",\"firstPrice\":\"8.00\",\"stepKg\":\"1.000\",\"stepPrice\":\"0.00\"}", true);
+        var zeroStepPrice = submit("send-orders/quote", quoteBody("韵达快递", "衣物", "浙江省", "2.35"), user, 200);
+        assertThat(zeroStepPrice.path("estimatedFee").asText()).isEqualTo("8.00");
+
+        seedTariff("申通快递", "{\"region\":\"浙江省\",\"itemType\":\"食品\"}",
+                "{\"mode\":\"STEP\",\"firstKg\":\"1.000\",\"firstPrice\":\"99999999.00\",\"stepKg\":\"1.000\",\"stepPrice\":\"99999999.99\"}", true);
+        var overflow = submit("send-orders/quote", quoteBody("申通快递", "食品", "浙江省", "2"), user, 200);
+        assertThat(overflow.path("estimatedFee").isNull()).isTrue();
+        assertThat(overflow.path("tariffId").isNull()).isTrue();
+
+        seedTariff("极兔速递", "{\"region\":\"浙江省\",\"itemType\":\"文件\"} trailing",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", true);
+        seedTariff("顺丰速运", "{\"region\":\"浙江省\",\"region\":\"江苏省\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", true);
+        for (String carrier : List.of("极兔速递", "顺丰速运")) {
+            var broken = submit("send-orders/quote", quoteBody(carrier, "文件", "浙江省", null), user, 200);
+            assertThat(broken.path("estimatedFee").isNull()).isTrue();
+            assertThat(broken.path("tariffId").isNull()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("D02 补充：缺项/长度/地址边界、手机号 +86 空格与三端权限")
+    void createBoundariesAndAuth() throws Exception {
+        String user = register("13800000000");
+        String staff = operator();
+        String device = submit("device-sessions", Map.of("deviceId", "KIOSK-01", "credential", "device-test"),
+                null, 200).get("accessToken").asText();
+
+        var noReceiver = orderBody();
+        noReceiver.remove("receiverName");
+        assertThat(submit("send-orders", noReceiver, user, 400).path("code").asText()).isEqualTo("INCOMPLETE_RECEIVER");
+        var noReceiverMobile = orderBody();
+        noReceiverMobile.remove("receiverMobile");
+        assertThat(submit("send-orders", noReceiverMobile, user, 400).path("code").asText()).isEqualTo("INCOMPLETE_RECEIVER");
+        var noSender = orderBody();
+        noSender.remove("senderName");
+        assertThat(submit("send-orders", noSender, user, 400).path("code").asText()).isEqualTo("INVALID_CONTACT");
+        var noSenderMobile = orderBody();
+        noSenderMobile.remove("senderMobile");
+        assertThat(submit("send-orders", noSenderMobile, user, 400).path("code").asText()).isEqualTo("INVALID_CONTACT");
+        var longReceiver = orderBody();
+        longReceiver.put("receiverName", "名".repeat(51));
+        var receiverContact = submit("send-orders", longReceiver, user, 400);
+        assertThat(receiverContact.path("code").asText()).isEqualTo("INVALID_CONTACT");
+        assertThat(receiverContact.path("message").asText()).isEqualTo("请核对寄件资料和双方姓名长度！");
+
+        var overLength = orderBody();
+        overLength.put("detailAddress", "路".repeat(298));
+        assertThat(submit("send-orders", overLength, user, 400).path("code").asText()).isEqualTo("INVALID_ADDRESS");
+        var plus86Space = orderBody();
+        plus86Space.put("senderMobile", "+86 13800000000");
+        var mobileError = submit("send-orders", plus86Space, user, 400);
+        assertThat(mobileError.path("code").asText()).isEqualTo("INVALID_MOBILE");
+        assertThat(orderCount()).isZero();
+
+        var exactLength = orderBody();
+        exactLength.put("detailAddress", "路".repeat(297));
+        var created = submit("send-orders", exactLength, user, 201);
+        assertThat(created.path("receiverAddress").asText().codePointCount(0,
+                created.path("receiverAddress").asText().length())).isEqualTo(300);
+        assertThat(orderCount()).isOne();
+
+        assertThat(submit("send-orders", orderBody(), null, 401).path("code").asText()).isEqualTo("UNAUTHORIZED");
+        assertThat(submit("send-orders/quote", quoteBody("EMS", "文件", "浙江省", null), null, 401)
+                .path("code").asText()).isEqualTo("UNAUTHORIZED");
+        var operatorCreate = submit("send-orders", orderBody(), staff, 403);
+        assertThat(operatorCreate.path("code").asText()).isEqualTo("SEND_FORBIDDEN");
+        assertThat(operatorCreate.path("message").asText()).isEqualTo("当前账户无权办理寄件业务！");
+        var deviceCreate = submit("send-orders", orderBody(), device, 403);
+        assertThat(deviceCreate.path("code").asText()).isEqualTo("SEND_FORBIDDEN");
+        var deviceQuote = submit("send-orders/quote", quoteBody("EMS", "文件", "浙江省", null), device, 403);
+        assertThat(deviceQuote.path("code").asText()).isEqualTo("SEND_FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("D 补充：分页极端参数与上海自然日统计边界")
+    void pagingEdgesAndDayBoundaries() throws Exception {
+        String user = register("13800000000");
+        String uid = userId("13800000000");
+        db.update("""
+                INSERT INTO send_order(order_id,sender_id,carrier_name,item_type,sender_name,sender_mobile,
+                    receiver_name,receiver_mobile,receiver_address,send_code,order_status,order_time,
+                    arrival_limit_hours,arrival_deadline)
+                VALUES ('O1',?,'EMS','文件','甲','13800000000','乙','13900000003','浙江省杭州市西湖区1号',
+                    'B1',0,'2026-06-01 23:59:59',24,'2026-06-02 23:59:59')
+                """, uid);
+        db.update("""
+                INSERT INTO send_order(order_id,sender_id,carrier_name,item_type,sender_name,sender_mobile,
+                    receiver_name,receiver_mobile,receiver_address,send_code,order_status,order_time,
+                    arrival_limit_hours,arrival_deadline)
+                VALUES ('O2',?,'EMS','衣物','甲','13800000000','乙','13900000003','浙江省杭州市西湖区2号',
+                    'B2',0,'2026-06-02 00:00:00',24,'2026-06-03 00:00:00')
+                """, uid);
+        db.update("""
+                INSERT INTO send_order(order_id,sender_id,carrier_name,item_type,sender_name,sender_mobile,
+                    receiver_name,receiver_mobile,receiver_address,send_code,order_status,order_time,
+                    arrival_limit_hours,arrival_deadline)
+                VALUES ('O3',?,'EMS','数码','甲','13800000000','乙','13900000003','浙江省杭州市西湖区3号',
+                    'B3',0,'2026-05-31 23:59:59',24,'2026-06-01 23:59:59')
+                """, uid);
+
+        assertThat(request(get("/api/send-orders").param("page", "0"), user, 400).path("code").asText())
+                .isEqualTo("INVALID_QUERY");
+        assertThat(request(get("/api/send-orders").param("status", "5"), user, 400).path("code").asText())
+                .isEqualTo("INVALID_QUERY");
+        var hugePage = request(get("/api/send-orders").param("page", "2147483647").param("pageSize", "100"), user, 200);
+        assertThat(hugePage.path("total").asInt()).isEqualTo(3);
+        assertThat(hugePage.path("page").asInt()).isEqualTo(2147483647);
+        assertThat(hugePage.path("items")).isEmpty();
+
+        String staff = operator();
+        var firstDay = request(get("/api/send-orders/statistics").param("orderDate", "2026-06-01"), staff, 200);
+        assertThat(firstDay.path("orderCount").asInt()).isOne();
+        assertThat(firstDay.path("estimatedTotal").isNull()).isTrue();
+        assertThat(firstDay.path("missingCount").asInt()).isOne();
+        assertThat(firstDay.path("byItem")).hasSize(1);
+        assertThat(firstDay.path("byItem").get(0).path("itemType").asText()).isEqualTo("文件");
+        assertThat(firstDay.path("byItem").get(0).path("count").asInt()).isOne();
+
+        var secondDay = request(get("/api/send-orders/statistics").param("orderDate", "2026-06-02"), staff, 200);
+        assertThat(secondDay.path("orderCount").asInt()).isOne();
+        assertThat(secondDay.path("byItem").get(0).path("itemType").asText()).isEqualTo("衣物");
+        var lastDay = request(get("/api/send-orders/statistics").param("orderDate", "2026-05-31"), staff, 200);
+        assertThat(lastDay.path("orderCount").asInt()).isOne();
+        assertThat(lastDay.path("byItem").get(0).path("itemType").asText()).isEqualTo("数码");
+    }
 }

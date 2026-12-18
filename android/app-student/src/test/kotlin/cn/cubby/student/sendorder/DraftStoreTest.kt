@@ -27,6 +27,31 @@ class DraftStoreTest {
     }
 
     @Test
+    fun corruptedOrTruncatedDraftReadsAsMissing() {
+        val dir = tempDir()
+        val store = DraftStore(dir)
+        val file = store.fileFor("u1")
+        file.writeText("only\nthree\nlines")
+        assertTrue(store.hasDraft("u1"))
+        assertNull(store.load("u1"))
+
+        file.writeText("a\nb\nc\nd\ne\nf\ng\nh\n%E4")
+        assertNull(store.load("u1"))
+    }
+
+    @Test
+    fun specialCharactersRoundTrip() {
+        val store = DraftStore(tempDir())
+        val draft = SendDraft(
+            carrierName = "EMS", itemType = "文件", region = "浙江省", estimatedWeight = "1.500",
+            senderName = "甲+乙%丙/丁", senderMobile = "+8613800000000", receiverName = "王\n五",
+            receiverMobile = "13900000003  ", detailAddress = "杭州市西湖区文三路 100% 8号 + 附房",
+        )
+        assertTrue(store.save("u1", draft))
+        assertEquals(draft, store.load("u1"))
+    }
+
+    @Test
     fun failedSaveKeepsOldDraftAndInput() {
         val dir = tempDir()
         val normal = DraftStore(dir)

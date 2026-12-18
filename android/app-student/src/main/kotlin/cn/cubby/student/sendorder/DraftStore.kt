@@ -41,7 +41,7 @@ class DraftStore(
         return try {
             if (!directory.exists() && !directory.mkdirs()) return false
             val target = fileFor(userId)
-            val pending = File(directory, target.name + ".tmp")
+            val pending = Files.createTempFile(directory.toPath(), target.name + ".", ".tmp").toFile()
             temp = pending
             writer(pending, encode(draft).toByteArray(StandardCharsets.UTF_8))
             try {

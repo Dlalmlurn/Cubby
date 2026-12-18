@@ -206,7 +206,7 @@ class SendOrderService {
         Integer total = db.queryForObject("SELECT count(*)" + where, Integer.class, args.toArray());
         var pageArgs = new ArrayList<>(args);
         pageArgs.add(size);
-        pageArgs.add((currentPage - 1) * size);
+        pageArgs.add((long) (currentPage - 1) * size);
         var items = db.query("SELECT *" + where + " ORDER BY order_time DESC, order_id DESC LIMIT ? OFFSET ?",
                 this::mapOrder, pageArgs.toArray());
         return new SendPage(total == null ? 0 : total, currentPage, size, items);
@@ -313,7 +313,8 @@ class SendOrderService {
 
     private Condition parseCondition(String text) {
         try {
-            JsonNode node = json.readTree(text);
+            JsonNode node = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                    DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(text);
             if (node == null || !node.isObject()) return null;
             JsonNode region = node.get("region");
             JsonNode item = node.get("itemType");
