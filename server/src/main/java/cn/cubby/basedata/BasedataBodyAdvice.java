@@ -26,7 +26,11 @@ class BasedataBodyAdvice extends RequestBodyAdviceAdapter {
             ShelfKey.class, Set.of("shelfNo", "layerNo"),
             ShelfLocationsInventoryPostRequest.class, Set.of("shelfNo", "layerNo", "actualCount"),
             ShelfRecountInput.class, Set.of("shelfNo", "layerNo"),
-            ShelfLocationsRenumberPostRequest.class, Set.of("original", "target"));
+            ShelfLocationsRenumberPostRequest.class, Set.of("original", "target"),
+            TariffInput.class, Set.of("carrierName", "region", "itemType", "billingRule"),
+            TariffsTariffIdPatchRequest.class, Set.of("enabled"));
+
+    private static final Set<String> RULE_FIELDS = Set.of("mode", "price", "firstKg", "firstPrice", "stepKg", "stepPrice");
 
     private final ObjectMapper json;
 
@@ -60,6 +64,14 @@ class BasedataBodyAdvice extends RequestBodyAdviceAdapter {
                             ? "配置校验未通过：库位存量不接受手工改值，请按占用记录盘点重算！"
                             : "配置校验未通过：请核对提交的字段！";
                     throw new BusinessException(400, INVALID_CONFIG, message);
+                }
+            }
+            if (parameter.getParameterType() == TariffInput.class && node.path("billingRule").isObject()) {
+                var ruleFields = node.path("billingRule").fieldNames();
+                while (ruleFields.hasNext()) {
+                    if (!RULE_FIELDS.contains(ruleFields.next())) {
+                        throw new BusinessException(400, INVALID_CONFIG, "配置校验未通过：请核对计费规则！");
+                    }
                 }
             }
         }

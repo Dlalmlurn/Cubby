@@ -6,6 +6,7 @@ import cn.cubby.common.AllowedRoles;
 import cn.cubby.common.ApiErrors.Body;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.util.List;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataAccessException;
@@ -22,15 +23,18 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.multipart.MultipartException;
 
 import static cn.cubby.common.AllowedRoles.Role.OPERATOR;
+import static cn.cubby.common.AllowedRoles.Role.USER;
 import static cn.cubby.common.ErrorCode.*;
 
 @RestController
 @RequestMapping("/api")
 public class BasedataController implements GApi {
     private final ShelfService shelves;
+    private final TariffService tariffs;
 
-    BasedataController(ShelfService shelves) {
+    BasedataController(ShelfService shelves, TariffService tariffs) {
         this.shelves = shelves;
+        this.tariffs = tariffs;
     }
 
     @Override
@@ -72,6 +76,48 @@ public class BasedataController implements GApi {
         return ResponseEntity.ok(shelves.remove(shelfKey));
     }
 
+    @Override
+    @AllowedRoles(value = {USER, OPERATOR}, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<List<ProvinceName>> tariffRegionsGet() {
+        return ResponseEntity.ok(tariffs.regions());
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<TariffsGet200Response> tariffsGet(String carrierName, Boolean enabled) {
+        return ResponseEntity.ok(tariffs.list(carrierName, enabled));
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<TariffVersion> tariffsPost(TariffInput tariffInput) {
+        return ResponseEntity.status(201).body(tariffs.create(tariffInput));
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<TariffVersion> tariffsTariffIdGet(Integer tariffId) {
+        return ResponseEntity.ok(tariffs.get(tariffId));
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<TariffVersion> tariffsTariffIdPost(Integer tariffId, TariffInput tariffInput) {
+        return ResponseEntity.status(201).body(tariffs.replace(tariffId, tariffInput));
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<TariffVersion> tariffsTariffIdPatch(Integer tariffId, TariffsTariffIdPatchRequest input) {
+        return ResponseEntity.ok(tariffs.toggle(tariffId, input));
+    }
+
+    @Override
+    @AllowedRoles(value = OPERATOR, deniedCode = STAFF_ONLY, deniedMessage = "无操作权限")
+    public ResponseEntity<TariffsTariffIdDelete200Response> tariffsTariffIdDelete(Integer tariffId) {
+        return ResponseEntity.ok(tariffs.delete(tariffId));
+    }
+
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     ResponseEntity<Body> commitFailure(Exception ex, HttpServletRequest request) {
         LoggerFactory.getLogger(getClass()).error("基础数据提交失败", ex);
@@ -90,6 +136,10 @@ public class BasedataController implements GApi {
         }
         if (request.getRequestURI().endsWith("/imports")) {
             return ResponseEntity.badRequest().body(new Body(INVALID_FILE, "请上传表头为“货架号,层号”的 UTF-8 CSV 文件！"));
+        }
+        if (request.getRequestURI().contains("/tariffs")) {
+            return ResponseEntity.badRequest().body(new Body(INVALID_CONFIG,
+                    "配置校验未通过：请核对快递公司、目的地区、物品类型和计费规则！"));
         }
         return ResponseEntity.badRequest().body(new Body(INVALID_CONFIG, "配置校验未通过：请核对货架号和层号！"));
     }
