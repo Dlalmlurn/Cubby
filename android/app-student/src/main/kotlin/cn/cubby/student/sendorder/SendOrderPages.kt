@@ -35,6 +35,13 @@ import kotlinx.coroutines.withContext
 private val ITEM_TYPES = listOf("文件", "衣物", "日用品", "数码", "食品", "其他")
 private val CARRIERS = InboundCarrier.entries.map { it.value }
 
+private suspend fun <T> draftIo(fallback: T, work: () -> T): T = try {
+    withContext(Dispatchers.IO) { work() }
+} catch (failure: Exception) {
+    if (failure is kotlinx.coroutines.CancellationException) throw failure
+    fallback
+}
+
 private fun submitState(order: SendOrder): String = when (order.orderStatus.value) {
     1 -> "已支付"
     2 -> "已揽收"
@@ -189,6 +196,14 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     LaunchedEffect(Unit) {
         try {
             userId = network.request { network.accounts.meGet() }.userId
+        } catch (failure: ApiFailure) {
+            if (!network.hasSession()) {
+                logout()
+                return@LaunchedEffect
+            }
+            error = failure.message.orEmpty()
+        }
+        try {
             regions = network.request {
                 network.retrofit.create(GApi::class.java).tariffRegionsGet()
             }.map { it.value }
@@ -320,7 +335,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                 run {
                     val id = userId
                     if (id != null) {
-                        val saved = withContext(Dispatchers.IO) {
+                        val saved = draftIo(false) {
                             store.save(id, SendDraft(
                                 carrierName = carrier, itemType = itemType, region = region,
                                 estimatedWeight = estimatedWeight, senderName = senderName, senderMobile = senderMobile,
@@ -339,11 +354,13 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                 run {
                     val id = userId
                     if (id != null) {
-                        val missing = withContext(Dispatchers.IO) { !store.hasDraft(id) }
-                        if (missing) {
+                        val present = draftIo<Boolean?>(null) { store.hasDraft(id) }
+                        if (present == null) {
+                            error = "草稿操作失败，请重试！"
+                        } else if (!present) {
                             error = "暂无草稿。"
                         } else {
-                            val draft = withContext(Dispatchers.IO) { store.load(id) }
+                            val draft = draftIo<SendDraft?>(null) { store.load(id) }
                             if (draft == null) {
                                 error = "草稿操作失败，请重试！"
                             } else {
@@ -415,6 +432,7 @@ internal fun OrderDetail(network: CubbyNetwork, logout: () -> Unit) {
                 TextButton(onClick = {
                     latestRequest += 1
                     detailLoading = false
+                    error = ""
                     selected = null
                 }) { Text("返回订单列表") }
             }
@@ -425,9 +443,9 @@ internal fun OrderDetail(network: CubbyNetwork, logout: () -> Unit) {
                 Card(Modifier.fillMaxWidth().clickable {
                     latestRequest += 1
                     val token = latestRequest
+                    error = ""
+                    detailLoading = true
                     scope.launch {
-                        error = ""
-                        detailLoading = true
                         try {
                             val api = network.retrofit.create(DApi::class.java)
                             val result = network.request { api.sendOrdersOrderIdGet(order.orderId) }
