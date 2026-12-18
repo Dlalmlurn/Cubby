@@ -173,7 +173,7 @@ class ShelfService {
     ShelfRecountResult recount(ShelfRecountInput input, String operator) {
         Key key = locationKey(input);
         try {
-            return tx.execute(status -> {
+            ShelfRecountResult result = tx.execute(status -> {
                 List<Integer> found = db.query("SELECT stored_count FROM shelf_location WHERE shelf_no=? AND layer_no=? FOR UPDATE",
                         (rs, i) -> rs.getInt(1), key.shelfNo(), key.layerNo());
                 if (found.isEmpty()) throw new BusinessException(404, SHELF_NOT_FOUND, "库位不存在");
@@ -185,10 +185,12 @@ class ShelfService {
                         """, Integer.class, key.shelfNo(), key.layerNo());
                 db.update("UPDATE shelf_location SET stored_count=? WHERE shelf_no=? AND layer_no=?",
                         stored, key.shelfNo(), key.layerNo());
-                log.info("重算库位存量 time={} operId={} shelfNo={} layerNo={} previousCount={} storedCount={}",
-                        LocalDateTime.now(clock), operator, key.shelfNo(), key.layerNo(), previous, stored);
                 return new ShelfRecountResult(previous, stored, operator);
             });
+            log.info("重算库位存量 time={} operId={} shelfNo={} layerNo={} previousCount={} storedCount={}",
+                    LocalDateTime.now(clock), operator, key.shelfNo(), key.layerNo(),
+                    result.getPreviousCount(), result.getStoredCount());
+            return result;
         } catch (BusinessException ex) {
             throw ex;
         } catch (DataAccessException | TransactionException ex) {

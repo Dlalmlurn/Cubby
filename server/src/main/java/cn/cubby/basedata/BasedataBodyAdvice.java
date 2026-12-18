@@ -31,6 +31,7 @@ class BasedataBodyAdvice extends RequestBodyAdviceAdapter {
             TariffsTariffIdPatchRequest.class, Set.of("enabled"));
 
     private static final Set<String> RULE_FIELDS = Set.of("mode", "price", "firstKg", "firstPrice", "stepKg", "stepPrice");
+    private static final Set<String> SHELF_KEY_FIELDS = Set.of("shelfNo", "layerNo");
 
     private final ObjectMapper json;
 
@@ -64,6 +65,22 @@ class BasedataBodyAdvice extends RequestBodyAdviceAdapter {
                             ? "配置校验未通过：库位存量不接受手工改值，请按占用记录盘点重算！"
                             : "配置校验未通过：请核对提交的字段！";
                     throw new BusinessException(400, INVALID_CONFIG, message);
+                }
+            }
+            if (parameter.getParameterType() == ShelfLocationsRenumberPostRequest.class) {
+                for (String side : new String[]{"original", "target"}) {
+                    JsonNode nested = node.get(side);
+                    if (nested == null || !nested.isObject()) continue;
+                    var nestedFields = nested.fieldNames();
+                    while (nestedFields.hasNext()) {
+                        String name = nestedFields.next();
+                        if (!SHELF_KEY_FIELDS.contains(name)) {
+                            String message = "storedCount".equals(name) || "stored_count".equals(name)
+                                    ? "配置校验未通过：库位存量不接受手工改值，请按占用记录盘点重算！"
+                                    : "配置校验未通过：请核对提交的字段！";
+                            throw new BusinessException(400, INVALID_CONFIG, message);
+                        }
+                    }
                 }
             }
             if (parameter.getParameterType() == TariffInput.class && node.path("billingRule").isObject()) {

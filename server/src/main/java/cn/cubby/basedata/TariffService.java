@@ -3,6 +3,7 @@ package cn.cubby.basedata;
 import cn.cubby.api.model.*;
 import cn.cubby.common.BusinessException;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.dao.DataAccessException;
@@ -30,6 +32,7 @@ class TariffService {
     private static final String ALL = "全部";
     private static final String MONEY = "[0-9]{1,8}(\\.[0-9]{1,2})?";
     private static final String WEIGHT = "[0-9]{1,7}(\\.[0-9]{1,3})?";
+    private static final Set<String> RULE_KEYS = Set.of("mode", "price", "firstKg", "firstPrice", "stepKg", "stepPrice");
     private static final BigDecimal MIN_PRICE = new BigDecimal("0.01");
     private static final BigDecimal MAX_PRICE = new BigDecimal("99999999.99");
     private static final BigDecimal MIN_WEIGHT = new BigDecimal("0.001");
@@ -214,8 +217,12 @@ class TariffService {
         if (condition == null) throw invalidConfig("请修正资费 " + row.tariffId() + " 的适用范围！");
         TariffInputBillingRule rule = parseRule(row.billingRule());
         if (rule == null) throw invalidConfig("请修正资费 " + row.tariffId() + " 的计费规则！");
-        return new TariffVersion(row.tariffId(), row.enabled(), InboundCarrier.fromValue(row.carrierName()),
-                TariffVersion.RegionEnum.fromValue(condition.region()), condition.itemType(), rule);
+        try {
+            return new TariffVersion(row.tariffId(), row.enabled(), InboundCarrier.fromValue(row.carrierName()),
+                    TariffVersion.RegionEnum.fromValue(condition.region()), condition.itemType(), rule);
+        } catch (IllegalArgumentException ex) {
+            throw invalidConfig("请修正资费 " + row.tariffId() + " 的适用范围或计费规则！");
+        }
     }
 
     private Validated validate(TariffInput input) {
@@ -237,10 +244,15 @@ class TariffService {
         TariffInputBillingRule rule;
         String ruleText;
         if ("FIXED".equals(mode)) {
+            if (notBlank(billing.getFirstKg()) || notBlank(billing.getFirstPrice())
+                    || notBlank(billing.getStepKg()) || notBlank(billing.getStepPrice())) {
+                throw invalidConfig("固定价不应填写首重或续重参数！");
+            }
             String price = money(billing.getPrice(), false, "固定价");
             rule = new TariffInputBillingRule().mode("FIXED").price(price);
             ruleText = writeJson(map("mode", "FIXED", "price", price));
         } else if ("STEP".equals(mode)) {
+            if (notBlank(billing.getPrice())) throw invalidConfig("首续重不应填写固定价！");
             String firstKg = weight(billing.getFirstKg(), "首重");
             String firstPrice = money(billing.getFirstPrice(), false, "首重价");
             String stepKg = weight(billing.getStepKg(), "续重单位");
@@ -317,9 +329,14 @@ class TariffService {
         return value.setScale(3).toPlainString();
     }
 
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+
     private Condition parseCondition(String text) {
         try {
-            JsonNode node = json.readTree(text);
+            JsonNode node = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                    DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(text);
             if (node == null || !node.isObject()) return null;
             JsonNode region = node.get("region");
             JsonNode item = node.get("itemType");
@@ -333,7 +350,22 @@ class TariffService {
     private TariffInputBillingRule parseRule(String text) {
         try {
             if (text == null) return null;
-            return json.readValue(text, TariffInputBillingRule.class);
+            JsonNode node = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                    DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(text);
+            if (node == null || !node.isObject()) return null;
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                var entry = fields.next();
+                if (!RULE_KEYS.contains(entry.getKey()) || !entry.getValue().isTextual()) return null;
+            }
+            var rule = new TariffInputBillingRule();
+            if (node.has("mode")) rule.setMode(node.get("mode").asText());
+            if (node.has("price")) rule.setPrice(node.get("price").asText());
+            if (node.has("firstKg")) rule.setFirstKg(node.get("firstKg").asText());
+            if (node.has("firstPrice")) rule.setFirstPrice(node.get("firstPrice").asText());
+            if (node.has("stepKg")) rule.setStepKg(node.get("stepKg").asText());
+            if (node.has("stepPrice")) rule.setStepPrice(node.get("stepPrice").asText());
+            return rule;
         } catch (Exception ex) {
             return null;
         }

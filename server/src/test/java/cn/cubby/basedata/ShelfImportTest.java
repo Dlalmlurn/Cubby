@@ -3,6 +3,7 @@ package cn.cubby.basedata;
 import cn.cubby.AcceptanceTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -135,5 +136,66 @@ class ShelfImportTest extends AcceptanceTest {
         var badEncoding = upload(staff, invalid, 400);
         assertThat(badEncoding.path("code").asText()).isEqualTo("INVALID_FILE");
         assertThat(shelfCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("G03 空行、列数、层号错误与带引号字段")
+    void invalidRowsAndQuotedFields() throws Exception {
+        String staff = operator();
+        String csv = "货架号,层号\n\n05,1\n06\n07,0\n08,32768\n09,abc\n10, 1\n11,1\n";
+        var result = upload(staff, csv, 200);
+        assertThat(result.path("added").asInt()).isEqualTo(2);
+        assertThat(result.path("failed").asInt()).isEqualTo(6);
+        assertThat(result.path("skipped").asInt()).isZero();
+        var rows = result.path("rows");
+        assertThat(rows).hasSize(8);
+        assertThat(rows.get(0).path("line").asInt()).isEqualTo(2);
+        assertThat(rows.get(0).path("status").asText()).isEqualTo("FAILED");
+        assertThat(rows.get(0).path("reason").asText()).contains("空行");
+        assertThat(rows.get(1).path("status").asText()).isEqualTo("ADDED");
+        assertThat(rows.get(2).path("reason").asText()).contains("列数");
+        for (int i = 3; i <= 6; i++) {
+            assertThat(rows.get(i).path("status").asText()).isEqualTo("FAILED");
+            assertThat(rows.get(i).path("reason").asText()).contains("层号");
+        }
+        assertThat(rows.get(7).path("status").asText()).isEqualTo("ADDED");
+        assertThat(shelfCount()).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='05' AND layer_no=1",
+                Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='11' AND layer_no=1",
+                Integer.class)).isOne();
+
+        String quoted = "货架号,层号\n\"Q1\",1\n\"Q2\"\"X\",2\n";
+        var parsed = upload(staff, quoted, 200);
+        assertThat(parsed.path("added").asInt()).isEqualTo(2);
+        assertThat(parsed.path("failed").asInt()).isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='Q1' AND layer_no=1",
+                Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='Q2\"X' AND layer_no=2",
+                Integer.class)).isOne();
+    }
+
+    @Test
+    @DisplayName("G03 整份拒绝、原子性与匿名/自助机权限")
+    void malformedFileAndAccess() throws Exception {
+        String staff = operator();
+        var empty = upload(staff, new byte[0], 400);
+        assertThat(empty.path("code").asText()).isEqualTo("INVALID_FILE");
+
+        var multiline = upload(staff, "货架号,层号\n\"01\n02\",1\n", 400);
+        assertThat(multiline.path("code").asText()).isEqualTo("INVALID_FILE");
+
+        var partial = upload(staff, "货架号,层号\n20,1\n\"21,2\n", 400);
+        assertThat(partial.path("code").asText()).isEqualTo("INVALID_FILE");
+        assertThat(shelfCount()).isZero();
+
+        var anonymous = upload(null, "货架号,层号", 401);
+        assertThat(anonymous.path("code").asText()).isEqualTo("UNAUTHORIZED");
+
+        String device = submit("device-sessions", Map.of("deviceId", "KIOSK-01", "credential", "device-test"),
+                null, 200).get("accessToken").asText();
+        var forbidden = upload(device, "货架号,层号", 403);
+        assertThat(forbidden.path("code").asText()).isEqualTo("STAFF_ONLY");
+        assertThat(forbidden.path("message").asText()).isEqualTo("无操作权限");
     }
 }

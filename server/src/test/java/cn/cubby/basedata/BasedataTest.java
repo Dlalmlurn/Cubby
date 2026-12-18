@@ -200,7 +200,8 @@ class BasedataTest extends AcceptanceTest {
         assertThat(recounted.path("operId").asText()).isEqualTo("OP01");
         assertThat(storedCount("01", 1)).isEqualTo(1);
         assertThat(db.queryForObject("SELECT is_occupying FROM parcel WHERE parcel_id='P1'", Boolean.class)).isTrue();
-        assertThat(output.getAll()).contains("重算库位存量", "operId=OP01", "previousCount=2", "storedCount=1");
+        assertThat(output.getAll()).contains("重算库位存量", "operId=OP01", "previousCount=2", "storedCount=1",
+                "time=", "shelfNo=01", "layerNo=1");
 
         var missing = submit("shelf-locations/recount", Map.of("shelfNo", "09", "layerNo", 1), staff, 404);
         assertThat(missing.path("code").asText()).isEqualTo("SHELF_NOT_FOUND");
@@ -210,5 +211,117 @@ class BasedataTest extends AcceptanceTest {
 
         var after = request(get("/api/shelf-locations").param("shelfNo", "01").param("layerNo", "1"), staff, 200);
         assertThat(after.path("items").get(0).path("storedCount").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("G01 改号引用保护、重复组合与嵌套多余字段")
+    void renumberGuards() throws Exception {
+        shelf("01", 1, 1);
+        shelf("02", 1, 2);
+        shelf("03", 1, 0);
+        shelf("04", 1, 0);
+        shelf("04", 2, 0);
+        parcel("P1", "01", 1, "0001", 0, true);
+        String staff = operator();
+
+        var inStock = submit("shelf-locations/renumber", Map.of(
+                "original", Map.of("shelfNo", "01", "layerNo", 1),
+                "target", Map.of("shelfNo", "01", "layerNo", 9)), staff, 409);
+        assertThat(inStock.path("code").asText()).isEqualTo("IN_STOCK_RENUMBER");
+        assertThat(inStock.path("message").asText()).isEqualTo("该库位仍有在库包裹，无法改号！");
+
+        var nonzero = submit("shelf-locations/renumber", Map.of(
+                "original", Map.of("shelfNo", "02", "layerNo", 1),
+                "target", Map.of("shelfNo", "02", "layerNo", 9)), staff, 409);
+        assertThat(nonzero.path("code").asText()).isEqualTo("COUNT_NONZERO");
+        assertThat(nonzero.path("message").asText()).isEqualTo("库位存量不为零，请先盘点！");
+
+        var unchanged = submit("shelf-locations/renumber", Map.of(
+                "original", Map.of("shelfNo", "03", "layerNo", 1),
+                "target", Map.of("shelfNo", "03", "layerNo", 1)), staff, 409);
+        assertThat(unchanged.path("code").asText()).isEqualTo("UNCHANGED");
+        assertThat(unchanged.path("message").asText()).isEqualTo("请选择不同的货架号或层号！");
+
+        var exists = submit("shelf-locations/renumber", Map.of(
+                "original", Map.of("shelfNo", "04", "layerNo", 1),
+                "target", Map.of("shelfNo", "04", "layerNo", 2)), staff, 409);
+        assertThat(exists.path("code").asText()).isEqualTo("SHELF_EXISTS");
+        assertThat(exists.path("message").asText()).isEqualTo("库位已存在");
+
+        var nestedOriginal = submit("shelf-locations/renumber", Map.of(
+                "original", Map.of("shelfNo", "03", "layerNo", 1, "storedCount", 9),
+                "target", Map.of("shelfNo", "03", "layerNo", 2)), staff, 400);
+        assertThat(nestedOriginal.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        assertThat(nestedOriginal.path("message").asText()).contains("存量");
+        var nestedTarget = submit("shelf-locations/renumber", Map.of(
+                "original", Map.of("shelfNo", "03", "layerNo", 1),
+                "target", Map.of("shelfNo", "03", "layerNo", 2, "storedCount", 9)), staff, 400);
+        assertThat(nestedTarget.path("code").asText()).isEqualTo("INVALID_CONFIG");
+
+        assertThat(storedCount("01", 1)).isEqualTo(1);
+        assertThat(storedCount("02", 1)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='03'", Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='03' AND layer_no=2",
+                Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM shelf_location WHERE shelf_no='04' AND layer_no=1",
+                Integer.class)).isOne();
+    }
+
+    @Test
+    @DisplayName("G01 区域范围异常与自助机权限")
+    void rangeValidationAndDeviceForbidden() throws Exception {
+        shelf("S01", 1, 0);
+        shelf("S02", 1, 0);
+        String staff = operator();
+        String device = submit("device-sessions", Map.of("deviceId", "KIOSK-01", "credential", "device-test"),
+                null, 200).get("accessToken").asText();
+        var forbidden = request(get("/api/shelf-locations"), device, 403);
+        assertThat(forbidden.path("code").asText()).isEqualTo("STAFF_ONLY");
+        assertThat(forbidden.path("message").asText()).isEqualTo("无操作权限");
+
+        var singleSide = request(get("/api/shelf-locations").param("fromShelf", "S01"), staff, 400);
+        assertThat(singleSide.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        var differentPrefix = request(get("/api/shelf-locations")
+                .param("fromShelf", "S01").param("toShelf", "M02"), staff, 400);
+        assertThat(differentPrefix.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        var differentWidth = request(get("/api/shelf-locations")
+                .param("fromShelf", "S01").param("toShelf", "S2"), staff, 400);
+        assertThat(differentWidth.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        var noDigits = request(get("/api/shelf-locations")
+                .param("fromShelf", "S").param("toShelf", "S"), staff, 400);
+        assertThat(noDigits.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        assertThat(noDigits.path("message").asText()).contains("数字结尾");
+
+        var matched = request(get("/api/shelf-locations")
+                .param("fromShelf", "S01").param("toShelf", "S01"), staff, 200);
+        assertThat(matched.path("items")).hasSize(1);
+        assertThat(matched.path("items").get(0).path("shelfNo").asText()).isEqualTo("S01");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("G01 重算写入失败回滚且不记录成功日志")
+    void recountFailureRollsBackWithoutLog(CapturedOutput output) throws Exception {
+        shelf("05", 1, 2);
+        parcel("P5", "05", 1, "0005", 0, true);
+        String staff = operator();
+        db.execute("""
+                CREATE OR REPLACE FUNCTION fail_recount_update() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.shelf_no='05' AND NEW.layer_no=1 THEN RAISE EXCEPTION '模拟重算失败'; END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER fail_recount_update BEFORE UPDATE ON shelf_location
+                    FOR EACH ROW EXECUTE FUNCTION fail_recount_update();
+                """);
+        try {
+            var failed = submit("shelf-locations/recount", Map.of("shelfNo", "05", "layerNo", 1), staff, 500);
+            assertThat(failed.path("code").asText()).isEqualTo("RECOUNT_FAILED");
+            assertThat(failed.path("message").asText()).isEqualTo("存量重算失败，请重试！");
+            assertThat(storedCount("05", 1)).isEqualTo(2);
+            assertThat(output.getAll()).doesNotContain("重算库位存量");
+        } finally {
+            db.execute("DROP TRIGGER IF EXISTS fail_recount_update ON shelf_location; DROP FUNCTION IF EXISTS fail_recount_update()");
+        }
     }
 }

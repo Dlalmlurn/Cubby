@@ -22,6 +22,22 @@ async function run(work: () => Promise<void>) {
 const optional = (value: string) => value.trim() ? value.trim() : undefined
 const numeric = (value: string) => value.trim() ? Number(value.trim()) : undefined
 const keyOf = (row: ShelfLocation) => ({ shelfNo: row.shelfNo ?? '', layerNo: row.layerNo ?? 0 })
+function parseCount(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const value = Number(trimmed)
+  return Number.isSafeInteger(value) ? value : null
+}
+function fail(message: string) {
+  error.value = message
+  notice.value = ''
+}
+function rowStatus(status?: string) {
+  if (status === 'ADDED') return '新增'
+  if (status === 'SKIPPED') return '跳过'
+  if (status === 'FAILED') return '失败'
+  return status ?? '—'
+}
 
 // ---------- 货架库位 ----------
 const shelfQuery = reactive({ shelfNo: '', layerNo: '', fromShelf: '', toShelf: '' })
@@ -54,9 +70,14 @@ function addShelf() {
 function inventory(row: ShelfLocation) {
   const text = prompt(`核对 ${row.shelfNo} 号架第 ${row.layerNo} 层实盘件数`, String(row.storedCount ?? 0))
   if (text === null) return
+  const actual = parseCount(text)
+  if (actual === null) {
+    fail('实盘件数须为非负整数。')
+    return
+  }
   return run(async () => {
     const result = await call(() => api.shelfLocationsInventoryPost({
-      shelfLocationsInventoryPostRequest: { ...keyOf(row), actualCount: Number(text) },
+      shelfLocationsInventoryPostRequest: { ...keyOf(row), actualCount: actual },
     }))
     notice.value = result.matched
       ? `账实相符：登记 ${result.storedCount} 件，占用 ${result.occupyingCount} 件，实盘 ${result.actualCount} 件`
@@ -74,13 +95,22 @@ function recount(row: ShelfLocation) {
 }
 
 function renumber(row: ShelfLocation) {
-  const shelfNo = prompt('新货架号', row.shelfNo ?? '')
-  if (shelfNo === null) return
+  const shelfInput = prompt('新货架号', row.shelfNo ?? '')
+  if (shelfInput === null) return
+  if (!shelfInput.trim()) {
+    fail('请填写新货架号。')
+    return
+  }
   const layer = prompt('新层号', String(row.layerNo ?? ''))
   if (layer === null) return
+  const nextLayer = parseCount(layer)
+  if (nextLayer === null || nextLayer < 1 || nextLayer > 32767) {
+    fail('层号须为 1 至 32767 的整数。')
+    return
+  }
   return run(async () => {
     const moved = await call(() => api.shelfLocationsRenumberPost({
-      shelfLocationsRenumberPostRequest: { original: keyOf(row), target: { shelfNo, layerNo: Number(layer) } },
+      shelfLocationsRenumberPostRequest: { original: keyOf(row), target: { shelfNo: shelfInput, layerNo: nextLayer } },
     }))
     notice.value = `库位已改号为 ${moved.shelfNo} 第 ${moved.layerNo} 层`
     await listShelves()
@@ -98,13 +128,20 @@ function removeShelf(row: ShelfLocation) {
 
 function onFile(event: Event) {
   importFile.value = (event.target as HTMLInputElement).files?.[0] ?? null
+  importResult.value = undefined
 }
 
 function importShelves() {
-  if (!importFile.value) { error.value = '请选择要导入的 CSV 文件'; return }
+  importResult.value = undefined
+  if (!importFile.value) { fail('请选择要导入的 CSV 文件'); return }
   return run(async () => {
-    importResult.value = await call(() => api.shelfLocationsImportsPost({ file: importFile.value! }))
-    notice.value = `导入完成：新增 ${importResult.value.added} 行，跳过 ${importResult.value.skipped} 行，失败 ${importResult.value.failed} 行`
+    try {
+      importResult.value = await call(() => api.shelfLocationsImportsPost({ file: importFile.value! }))
+    } catch (failure) {
+      importResult.value = undefined
+      throw failure
+    }
+    notice.value = `导入完成：新增 ${importResult.value!.added} 行，跳过 ${importResult.value!.skipped} 行，失败 ${importResult.value!.failed} 行`
     await listShelves()
   })
 }
@@ -156,6 +193,17 @@ function saveTariff() {
   })
 }
 
+function resetTariffForm() {
+  tariffForm.carrierName = carriers[0] ?? ''
+  tariffForm.region = '全部'
+  tariffForm.itemType = '全部'
+  tariffForm.mode = 'FIXED'
+  tariffForm.price = tariffForm.firstKg = tariffForm.firstPrice = tariffForm.stepKg = tariffForm.stepPrice = ''
+}
+function cancelEdit() {
+  editingId.value = null
+  resetTariffForm()
+}
 function editTariff(row: TariffVersion) {
   editingId.value = row.tariffId ?? null
   tariffForm.carrierName = row.carrierName ? String(row.carrierName) : ''
@@ -237,7 +285,7 @@ onMounted(() => run(async () => {
         <p>新增 {{ importResult.added }} 行，跳过 {{ importResult.skipped }} 行，失败 {{ importResult.failed }} 行</p>
         <ul>
           <li v-for="row in importResult.rows" :key="row.line">
-            第 {{ row.line }} 行 · {{ row.status }}<template v-if="row.reason">（{{ row.reason }}）</template>
+            第 {{ row.line }} 行 · {{ rowStatus(row.status) }}<template v-if="row.reason">（{{ row.reason }}）</template>
           </li>
         </ul>
       </template>
@@ -294,7 +342,7 @@ onMounted(() => run(async () => {
           <input placeholder="每档续重价（元）" aria-label="续重价" v-model="tariffForm.stepPrice" required />
         </template>
         <button>{{ editingId == null ? '新增资费' : '保存新版本' }}</button>
-        <button v-if="editingId != null" type="button" class="light" @click="editingId = null">取消修改</button>
+        <button v-if="editingId != null" type="button" class="light" @click="cancelEdit">取消修改</button>
       </form>
     </section>
   </fieldset>

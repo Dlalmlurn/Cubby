@@ -164,6 +164,7 @@ class TariffTest extends AcceptanceTest {
         String staff = operator();
         int t1 = seedTariff("EMS", "{\"region\":\"浙江省\",\"itemType\":\"文件\"}", "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", true);
         order("O1", t1, "8.00");
+        db.update("UPDATE send_order SET arrival_time='2026-06-01 11:00' WHERE order_id='O1'");
 
         var replaced = submit("tariffs/" + t1, fixed("EMS", "浙江省", "文件", "10"), staff, 201);
         int t2 = replaced.path("tariffId").asInt();
@@ -232,10 +233,91 @@ class TariffTest extends AcceptanceTest {
         assertThat(db.queryForMap("SELECT tariff_id,estimated_fee FROM send_order WHERE order_id='O2'"))
                 .containsEntry("tariff_id", t2).containsEntry("estimated_fee", new BigDecimal("10.00"));
 
+        var wrongFee = submit("send-orders/O1/inspection", Map.of(
+                "identityResult", 1, "inspectionResult", 1, "actualWeight", "2.35", "actualFee", "10.00"), staff, 400);
+        assertThat(wrongFee.path("code").asText()).isEqualTo("INVALID_CHARGE");
+        assertThat(db.queryForObject("SELECT actual_fee FROM send_order WHERE order_id='O1'", BigDecimal.class)).isNull();
+        var pricedByOldTariff = submit("send-orders/O1/inspection", Map.of(
+                "identityResult", 1, "inspectionResult", 1, "actualWeight", "2.35", "actualFee", "8.00"), staff, 200);
+        assertThat(pricedByOldTariff.path("actualFee").asText()).isEqualTo("8.00");
+        assertThat(db.queryForObject("SELECT estimated_fee FROM send_order WHERE order_id='O1'", BigDecimal.class))
+                .isEqualByComparingTo("8.00");
+
         var invalidId = request(get("/api/tariffs/0"), staff, 400);
         assertThat(invalidId.path("code").asText()).isEqualTo("INVALID_CONFIG");
         var missing = request(get("/api/tariffs/9999"), staff, 404);
         assertThat(missing.path("code").asText()).isEqualTo("TARIFF_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("TC-G02-01 补充：数值边界、跨模式多余字段与存储 JSON 严格解析")
+    void boundariesAndStrictStoredJson() throws Exception {
+        String staff = operator();
+
+        var zeroFixed = submit("tariffs", fixed("中通快递", "浙江省", "文件", "0"), staff, 400);
+        assertThat(zeroFixed.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        var zeroFirst = submit("tariffs", tariff("中通快递", "浙江省", "文件",
+                billing("STEP", "firstKg", "1", "firstPrice", "0", "stepKg", "1", "stepPrice", "2")), staff, 400);
+        assertThat(zeroFirst.path("code").asText()).isEqualTo("INVALID_CONFIG");
+
+        var zeroStep = submit("tariffs", tariff("中通快递", "浙江省", "文件",
+                billing("STEP", "firstKg", "0.001", "firstPrice", "0.01", "stepKg", "1", "stepPrice", "0")), staff, 201);
+        assertThat(zeroStep.path("billingRule").path("firstKg").asText()).isEqualTo("0.001");
+        assertThat(zeroStep.path("billingRule").path("stepPrice").asText()).isEqualTo("0.00");
+
+        var maxPrice = submit("tariffs", fixed("中通快递", "浙江省", "衣物", "99999999.99"), staff, 201);
+        assertThat(maxPrice.path("billingRule").path("price").asText()).isEqualTo("99999999.99");
+        var overPrice = submit("tariffs", fixed("中通快递", "浙江省", "数码", "100000000.00"), staff, 400);
+        assertThat(overPrice.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        var zeroWeight = submit("tariffs", tariff("中通快递", "浙江省", "日用品",
+                billing("STEP", "firstKg", "0", "firstPrice", "8", "stepKg", "1", "stepPrice", "2")), staff, 400);
+        assertThat(zeroWeight.path("code").asText()).isEqualTo("INVALID_CONFIG");
+
+        var trimmedRegion = submit("tariffs", fixed("EMS", " 江苏省 ", "食品", "8"), staff, 201);
+        assertThat(trimmedRegion.path("region").asText()).isEqualTo("江苏省");
+        assertThat(stored(trimmedRegion.path("tariffId").asInt()).get("apply_condition"))
+                .isEqualTo("{\"region\":\"江苏省\",\"itemType\":\"食品\"}");
+
+        var fixedWithStepField = submit("tariffs", tariff("EMS", "广东省", "文件",
+                billing("FIXED", "price", "8", "firstKg", "1")), staff, 400);
+        assertThat(fixedWithStepField.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        var stepWithFixedField = submit("tariffs", tariff("EMS", "广东省", "文件",
+                billing("STEP", "price", "8", "firstKg", "1", "firstPrice", "8", "stepKg", "1", "stepPrice", "2")), staff, 400);
+        assertThat(stepWithFixedField.path("code").asText()).isEqualTo("INVALID_CONFIG");
+
+        var maxWeight = submit("tariffs", tariff("EMS", "广东省", "数码",
+                billing("STEP", "firstKg", "9999999.999", "firstPrice", "0.01", "stepKg", "0.001", "stepPrice", "0")), staff, 201);
+        assertThat(maxWeight.path("billingRule").path("firstKg").asText()).isEqualTo("9999999.999");
+        assertThat(maxWeight.path("billingRule").path("stepKg").asText()).isEqualTo("0.001");
+
+        List<Integer> brokenIds = new ArrayList<>();
+        brokenIds.add(seedTariff("顺丰速运", "{\"region\":1,\"itemType\":\"文件\"}", "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", false));
+        brokenIds.add(seedTariff("顺丰速运", "{\"region\":\"浙江省\",\"region\":\"江苏省\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", false));
+        brokenIds.add(seedTariff("顺丰速运", "{\"region\":\"浙江省\",\"itemType\":\"文件\"} x",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", false));
+        brokenIds.add(seedTariff("顺丰速运", "{\"region\":\"浙江省\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"FIXED\",\"price\":8}", false));
+        brokenIds.add(seedTariff("顺丰速运", "{\"region\":\"浙江省\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\",\"price\":\"9.00\"}", false));
+        brokenIds.add(seedTariff("顺丰速运", "{\"region\":\"浙江省\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\"} x", false));
+        for (int id : brokenIds) {
+            var rejected = request(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .patch("/api/tariffs/" + id).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"enabled\":true}"), staff, 400);
+            assertThat(rejected.path("code").asText()).isEqualTo("INVALID_CONFIG");
+            assertThat(stored(id).get("is_enabled")).isEqualTo(false);
+        }
+
+        int invalidRegion = seedTariff("韵达快递", "{\"region\":\"火星\",\"itemType\":\"文件\"}",
+                "{\"mode\":\"FIXED\",\"price\":\"8.00\"}", true);
+        var listBroken = request(get("/api/tariffs").param("carrierName", "韵达快递"), staff, 400);
+        assertThat(listBroken.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        assertThat(listBroken.path("message").asText()).contains(String.valueOf(invalidRegion));
+        var getBroken = request(get("/api/tariffs/" + invalidRegion), staff, 400);
+        assertThat(getBroken.path("code").asText()).isEqualTo("INVALID_CONFIG");
+        assertThat(getBroken.path("message").asText()).contains(String.valueOf(invalidRegion));
     }
 
     private record Reply(int status, JsonNode body) {}
