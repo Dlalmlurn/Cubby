@@ -1,9 +1,12 @@
 package cn.cubby.student.sendorder
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.net.URLDecoder
 import java.net.URLEncoder
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -82,12 +85,54 @@ class DraftStore(
 
     private fun decode(text: String): SendDraft? {
         val parts = text.split("\n")
-        if (parts.size < 9) return null
-        val values = parts.take(9).map { URLDecoder.decode(it, "UTF-8") }
+        if (parts.size != 9) return null
+        val values = parts.map { decodeField(it) ?: return null }
         return SendDraft(
             carrierName = values[0], itemType = values[1], region = values[2], estimatedWeight = values[3],
             senderName = values[4], senderMobile = values[5], receiverName = values[6],
             receiverMobile = values[7], detailAddress = values[8],
         )
+    }
+
+    private fun decodeField(part: String): String? {
+        val bytes = ByteArrayOutputStream()
+        var i = 0
+        while (i < part.length) {
+            val c = part[i]
+            when {
+                c == '+' -> {
+                    bytes.write(' '.code)
+                    i++
+                }
+                c == '%' -> {
+                    if (i + 2 >= part.length) return null
+                    val hi = hex(part[i + 1])
+                    val lo = hex(part[i + 2])
+                    if (hi < 0 || lo < 0) return null
+                    bytes.write((hi shl 4) or lo)
+                    i += 3
+                }
+                c.code > 127 -> return null
+                else -> {
+                    bytes.write(c.code)
+                    i++
+                }
+            }
+        }
+        val decoder = StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return try {
+            decoder.decode(ByteBuffer.wrap(bytes.toByteArray())).toString()
+        } catch (ignored: CharacterCodingException) {
+            null
+        }
+    }
+
+    private fun hex(c: Char): Int = when (c) {
+        in '0'..'9' -> c - '0'
+        in 'a'..'f' -> c - 'a' + 10
+        in 'A'..'F' -> c - 'A' + 10
+        else -> -1
     }
 }
