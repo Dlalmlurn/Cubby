@@ -8,6 +8,7 @@ import cn.cubby.sendhandle.SendCancellation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.LocalDate;
+import java.util.regex.Pattern;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataAccessException;
@@ -30,6 +31,7 @@ import static cn.cubby.common.ErrorCode.*;
 public class CancelController implements HApi {
     private static final String SEND_DENIED = "当前账户无权办理寄件业务！";
     private static final String LEDGER_DENIED = "当前账户无权查看本站取消记录！";
+    private static final Pattern CANCELLATION_PATH = Pattern.compile("/api/send-orders/[^/]+/cancellation");
 
     private final SendCancellation cancellation;
     private final CancellationLedger ledger;
@@ -76,7 +78,7 @@ public class CancelController implements HApi {
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     ResponseEntity<Body> failed(Exception ex, HttpServletRequest request) {
         LoggerFactory.getLogger(getClass()).error("取消业务提交失败，异常类型 {}", ex.getClass().getSimpleName());
-        if (request.getRequestURI().endsWith("/cancellation")) {
+        if (CANCELLATION_PATH.matcher(request.getRequestURI()).matches()) {
             return ResponseEntity.internalServerError().body(new Body(CANCEL_FAILED, "取消失败，请重试！"));
         }
         return ResponseEntity.internalServerError().body(new Body(SAVE_FAILED, "提交失败，请重试！"));

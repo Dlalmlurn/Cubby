@@ -33,7 +33,7 @@ internal fun cancelGuidance(order: SendOrder): String = when (order.orderStatus.
 }
 
 internal fun applyCancel(order: SendOrder, result: SendCancel): SendOrder {
-    val status = SendOrder.OrderStatus.entries.first { it.value == result.orderStatus.value }
+    val status = SendOrder.OrderStatus.entries.firstOrNull { it.value == result.orderStatus.value } ?: return order
     val reason = SendOrder.CancelReason.entries.firstOrNull { it.value == result.cancelReason.value }
         ?: order.cancelReason
     return order.copy(orderStatus = status, cancelReason = reason)
@@ -71,7 +71,7 @@ internal fun CancelOrderSection(
             } catch (failure: ApiFailure) {
                 if (!network.hasSession()) logout()
                 else {
-                    message = failure.message.orEmpty()
+                    message = failure.message?.takeIf { it.isNotBlank() } ?: "取消失败，请重试！"
                     failed = true
                 }
             } finally {
