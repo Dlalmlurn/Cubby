@@ -4,7 +4,7 @@ import PageShell from './pages/PageShell.vue'
 export const pages = [
   { path: '/login', title: '登录' },
   { path: '/inbound', title: '到件入库' },
-  { path: '/pickup', title: '取件与出库登记' },
+  { path: '/pickup', title: '取件与出库登记', component: () => import('./pages/pickup/Pickup.vue') },
   { path: '/retention', title: '滞留提醒与超期' },
   { path: '/send-handle', title: '寄件办理与揽收' },
   { path: '/exceptions', title: '异常件调查处理', component: () => import('./pages/exception/Investigation.vue') },
