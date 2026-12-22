@@ -17,13 +17,8 @@ import cn.cubby.generated.models.RefusalInput
 import cn.cubby.generated.models.WithdrawalInput
 import java.io.IOException
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-
-@Serializable
-private data class RefusalError(val code: String, val message: String)
-
-private val errorJson = Json { ignoreUnknownKeys = true }
+import org.json.JSONException
+import org.json.JSONObject
 
 @Composable
 internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
@@ -84,11 +79,14 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
                 if (!response.isSuccessful) {
                     val raw = response.errorBody()?.string().orEmpty()
                     val error = try {
-                        errorJson.decodeFromString<RefusalError>(raw)
-                    } catch (ignored: Exception) {
+                        JSONObject(raw)
+                    } catch (_: JSONException) {
                         null
                     }
-                    throw ApiFailure(error?.code ?: response.code().toString(), error?.message ?: "请求失败，请重试！")
+                    throw ApiFailure(
+                        (error?.opt("code") as? String)?.takeIf { it.isNotBlank() } ?: response.code().toString(),
+                        (error?.opt("message") as? String)?.takeIf { it.isNotBlank() } ?: "请求失败，请重试！",
+                    )
                 }
                 val receipt = response.body() ?: throw ApiFailure("EMPTY", "服务返回空结果")
                 message = if (response.code() == 201) "拒收申请已提交，工作人员将尽快处理"
