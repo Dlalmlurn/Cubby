@@ -1,0 +1,55 @@
+main:has(.pickup) { min-width: 0; padding: clamp(16px, 2vw, 36px); }
+.pickup { color: #1e3534; font-size: 14px; max-width: 1480px; margin: auto; }
+.pickup * { box-sizing: border-box; }
+.pickup .overview { display: grid; grid-template-columns: 2fr repeat(3, 1fr); align-items: center; padding: 24px 28px; background: #133f38; color: white; border-radius: 14px; }
+.pickup .overview div + div { border-left: 1px solid #ffffff30; padding-left: 18%; }
+.pickup .overview span, .pickup .overview small { color: #c3dcd3; }
+.pickup .overview b { display: block; font: 650 28px system-ui; font-variant-numeric: tabular-nums; }
+.pickup [role=status] { color: #176758; padding: 10px 14px; position: sticky; top: 0; background: #e3f2ed; border-radius: 8px; z-index: 1; }
+.pickup .problem { color: #ad331e; background: #fff1ea; }
+.pickup .work { display: grid; gap: 18px; grid-template-columns: minmax(360px, 5fr) minmax(340px, 6fr); }
+.pickup section, .pickup dialog { border: 1px solid #d9e5e1; padding: 20px; background: white; border-radius: 12px; min-width: 0; }
+.pickup h2 { margin: 0 0 16px; padding-bottom: 12px; font-size: 18px; border-bottom: 1px solid #e8efea; }
+.pickup small { font-size: 13px; color: #5b716d; font-weight: normal; margin-left: 6px; }
+.pickup fieldset { min-width: 0; border: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+.pickup .wide { grid-column: 1/-1; }
+.pickup label { min-width: 0; }
+.pickup button, .pickup input:not([type=checkbox]):not([type=file]), .pickup select { color: inherit; min-width: 0; font: inherit; border-radius: 7px; border: 1px solid #cad9d5; background: #fff; padding: 9px 12px; }
+.pickup label input:not([type=checkbox]), .pickup label select { display: block; width: 100%; margin-top: 6px; }
+.pickup :focus-visible { outline: 2px solid #2e907e; outline-offset: 1px; }
+.pickup button { cursor: pointer; font-weight: 550; }
+.pickup button.primary { background: #156455; color: #fff; border-color: #156455; }
+.pickup button:hover:not(:disabled) { border-color: #056455; filter: brightness(.95); }
+.pickup button:disabled { opacity: .5; cursor: default; }
+.pickup .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pickup .actions input:not([type=checkbox]):first-child, .pickup .work .actions .primary { flex: 1; }
+.pickup .chosen { padding: 12px; background: #f5f8f7; border-radius: 8px; font-weight: 600; }
+.pickup .target p { margin: 8px 0; }
+.pickup .step { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e8efea; }
+.pickup .step h3 { margin: 0 0 10px; font-size: 15px; color: #2b4b46; }
+.pickup .step form { display: grid; gap: 12px; grid-template-columns: 1fr auto; align-items: end; }
+.pickup .step form label { display: block; }
+.pickup .preview { display: block; max-width: 220px; max-height: 160px; border-radius: 8px; margin-top: 10px; }
+.pickup .result { margin-top: 16px; padding: 14px; background: #e3f2ed; border-radius: 10px; }
+.pickup .result.problem { background: #fff1ea; }
+.pickup .result b { display: block; margin-bottom: 6px; }
+.pickup .records { margin-top: 16px; }
+.pickup .scroll { overflow-x: auto; margin-top: 14px; }
+.pickup table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }
+.pickup th, .pickup td { padding: 11px 8px; white-space: nowrap; border-bottom: 1px solid #e3ebe8; }
+.pickup th { background: #f3f7f5; color: #48605b; }
+.pickup td button { font-size: 12px; padding: 6px; margin: 2px; }
+.pickup td b { color: #126150; font: bold 15px monospace; }
+.pickup .stats { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 10px 14px; margin-top: 12px; color: #48605b; background: #f5f8f7; border-radius: 8px; }
+.pickup .stats b { color: #126150; font-variant-numeric: tabular-nums; }
+.pickup .pager { margin-top: 16px; justify-content: flex-end; }
+.pickup dialog { max-width: min(90vw, 680px); }
+.pickup dialog::backdrop { background: #0c282980; }
+.pickup dialog img { width: 100%; display: block; margin-bottom: 12px; }
+.pickup .note { color: #5b716d; }
+.pickup .file-button { display: block; padding: 10px; text-align: center; color: #156455; background: #f6faf9; border: 1px dashed #98b7b0; border-radius: 7px; margin-top: 6px; cursor: pointer; }
+.pickup .file-input { position: absolute; clip-path: inset(50%); height: 1px; max-width: 1px; }
+.pickup label:focus-within .file-button { outline: 2px solid #156455; }
+.pickup .recheck p { margin: 0 0 8px; }
+@media (max-width: 1060px) { .pickup .work { grid-template-columns: 1fr; } }
+@media print { .pickup .work, .pickup .records, .pickup .overview { display: none; } }
