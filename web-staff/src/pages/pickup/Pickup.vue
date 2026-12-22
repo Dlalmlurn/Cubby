@@ -3,6 +3,7 @@ import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { session } from '../../api'
 import type { InboundCarrier, PickupLedger, PickupReceipt, PickupRow, PickupTarget } from '../../generated'
 import { api, carriers, evidence, localTime, methodLabel, pickup, ratio, relationLabel } from './service'
+import SupplementPanel from '../retention/SupplementPanel.vue'
 import './pickup.css'
 
 function today(): string {
@@ -47,7 +48,9 @@ async function run(work: () => Promise<void>) {
   finally { busy.value = false }
 }
 
+let ledgerRequest = 0
 async function load(number = page.value): Promise<void> {
+  const request = ++ledgerRequest
   const result = await pickup(() => api.pickupsGet({
     page: number, pageSize: 10,
     date: query.date || undefined,
@@ -57,9 +60,15 @@ async function load(number = page.value): Promise<void> {
     method: query.method === '' ? undefined : query.method,
     relation: query.relation === '' ? undefined : query.relation,
   }))
+  if (request !== ledgerRequest) return
   if (!result.items.length && number > 1) return load(1)
   ledger.value = result
   page.value = number
+}
+
+async function afterSupplement() {
+  try { await load(1) }
+  catch { notify('台账刷新失败，请重新查询。', true) }
 }
 
 function clearPreview() {
@@ -263,11 +272,7 @@ onUnmounted(() => { clearPreview(); clearPhotos() })
           <template v-if="receipt.confirmedLost"><br>该件已确认丢失，不记实际交付。</template>
         </div>
       </section>
-      <section class="recheck">
-        <h2>漏扫核实 <small>补登入口</small></h2>
-        <p>包裹已经取走而漏扫时，从「滞留提醒与超期」页核实后补登；本页保留漏扫补登入口。</p>
-        <p class="note">按包裹实际取件人核验后以方式 3 补登，未知取件人和关系可留空；去向不明转异常调查。</p>
-      </section>
+      <SupplementPanel class="recheck" @done="afterSupplement" />
     </div>
     <section class="records">
       <h2>出库台账 <small>共 {{ ledger?.total ?? 0 }} 条</small></h2>

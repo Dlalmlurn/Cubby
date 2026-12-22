@@ -4,6 +4,7 @@ import cn.cubby.account.IdentityCodes;
 import cn.cubby.api.model.*;
 import cn.cubby.common.BusinessException;
 import cn.cubby.common.external.SmsDelivery;
+import cn.cubby.retention.PickupOutbound;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -28,7 +29,7 @@ import static cn.cubby.common.ErrorCode.*;
  * 同时为 C02、F02 提供方式 3 补登和出库照片读取。
  */
 @Service
-public class PickupService {
+public class PickupService implements PickupOutbound {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String PARCEL_SELECT = """
             SELECT p.parcel_id,p.carrier_name,p.waybill_no,p.pickup_code,p.recipient_id,p.recipient_mobile,
@@ -173,25 +174,46 @@ public class PickupService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void supplement(String parcelId, String operator, String picker, Integer relation, boolean lost, String basis) {
+        Parcel p = lockForSupplement(parcelId, operator, picker, relation);
+        registerSupplement(p, operator, picker, relation, lost, new AtomicReference<>(PickupReceipt.SmsResultEnum.SKIPPED));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PickupReceipt supplement(String parcelId, String operator, String picker, Integer relation,
+                                    AtomicReference<PickupReceipt.SmsResultEnum> smsResult) {
+        Parcel p = lockForSupplement(parcelId, operator, picker, relation);
+        // 仅 F02 结案可处理调查中、拒收或确认丢失的未上架件。
+        checkPickable(p);
+        return registerSupplement(p, operator, picker, relation, false, smsResult);
+    }
+
+    private Parcel lockForSupplement(String parcelId, String operator, String picker, Integer relation) {
         if (parcelId == null || operator == null) throw flowFailed();
         if (picker == null ? relation != null : relation == null) throw flowFailed();
         Parcel p = lockParcel(parcelId);
-        if (p == null || p.status() != 0) throw flowFailed();
-        if (record(parcelId) != null) throw flowFailed();
+        if (p == null || p.status() != 0 || record(parcelId) != null) throw flowFailed();
+        return p;
+    }
 
-        Integer effectiveRelation = picker == null ? null : relation;
-        boolean occupying = p.occupying();
-        if (occupying) verifyLayer(p, false);
-        applyRelease(p, occupying, false);
+    private PickupReceipt registerSupplement(Parcel p, String operator, String picker, Integer relation, boolean lost,
+                                             AtomicReference<PickupReceipt.SmsResultEnum> smsResult) {
+        if (p.occupying()) verifyLayer(p, false);
+        applyRelease(p, p.occupying(), false);
 
         var now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-        db.update("""
+        long pickupId = db.queryForObject("""
                 INSERT INTO pickup_record(parcel_id,picker_id,pickup_method,photo_ref,picker_relation,register_time,oper_id)
-                VALUES (?,?,3,NULL,?,?,?)
-                """, p.id(), picker, effectiveRelation, now, operator);
-        String content = noticeText(p, now, 3, effectiveRelation, lost);
-        if (p.recipientId() != null) recordMessage(p.id(), p.recipientId(), content, now);
-        scheduleSms(new AtomicReference<>(PickupReceipt.SmsResultEnum.SKIPPED), p.recipientMobile(), content);
+                VALUES (?,?,3,NULL,?,?,?) RETURNING pickup_id
+                """, Long.class, p.id(), picker, relation, now, operator);
+        String content = noticeText(p, now, 3, relation, lost);
+        boolean recorded = p.recipientId() != null && recordMessage(p.id(), p.recipientId(), content, now);
+        scheduleSms(smsResult, p.recipientMobile(), content);
+        var receipt = new PickupReceipt(p.id(), pickupId, PickupReceipt.MethodEnum.NUMBER_3, time(now),
+                PickupReceipt.SmsResultEnum.SKIPPED,
+                recorded ? PickupReceipt.AppResultEnum.RECORDED : PickupReceipt.AppResultEnum.SKIPPED, lost);
+        if (relation != null) receipt.relation(PickupReceipt.RelationEnum.fromValue(relation));
+        return receipt;
     }
 
     private static BusinessException flowFailed() {
