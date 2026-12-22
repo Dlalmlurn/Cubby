@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     "profile" to { cn.cubby.student.account.Profile(network) { network.logout(); signedIn = false } },
                     "notices" to { cn.cubby.student.account.Notices(network) { network.logout(); signedIn = false } },
                     "history" to { cn.cubby.student.pickup.History(network) { network.logout(); signedIn = false } },
+                    "parcel" to { cn.cubby.student.returns.ParcelDetail(network) { network.logout(); signedIn = false } },
                 ))
                 else Login(network) { signedIn = true }
             }
