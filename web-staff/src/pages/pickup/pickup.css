@@ -50,6 +50,13 @@ main:has(.pickup) { min-width: 0; padding: clamp(16px, 2vw, 36px); }
 .pickup .file-button { display: block; padding: 10px; text-align: center; color: #156455; background: #f6faf9; border: 1px dashed #98b7b0; border-radius: 7px; margin-top: 6px; cursor: pointer; }
 .pickup .file-input { position: absolute; clip-path: inset(50%); height: 1px; max-width: 1px; }
 .pickup label:focus-within .file-button { outline: 2px solid #156455; }
-.pickup .recheck p { margin: 0 0 8px; }
+.pickup .recheck fieldset { display: block; }
+.pickup .recheck .picker { display: block; margin-top: 0; }
+.pickup .recheck form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.pickup .recheck form:last-of-type { grid-template-columns: 1fr; }
+.pickup .recheck textarea { display: block; margin-top: 6px; resize: vertical; }
+.pickup .recheck button:not(.light) { background: #156455; color: white; border-color: #156455; }
+.pickup .recheck [role=status] { position: static; }
+.pickup .recheck p { margin: 0 0 8px; overflow-wrap: anywhere; }
 @media (max-width: 1060px) { .pickup .work { grid-template-columns: 1fr; } }
 @media print { .pickup .work, .pickup .records, .pickup .overview { display: none; } }

@@ -24,6 +24,9 @@ import {
 const props = defineProps<{ parcel?: RetentionRow | null }>()
 const emit = defineEmits<{ (event: 'done', result: ReviewResult): void }>()
 
+// 出库页直接输入编号，滞留页传入选中的行（未选择时为 null）。
+const manual = computed(() => props.parcel === undefined)
+const parcelIdInput = ref('')
 const choices = ref<RetentionRow[]>([])
 const current = ref<RetentionRow | null>(null)
 const mobile = ref('')
@@ -62,6 +65,7 @@ watch(() => props.parcel, value => {
 }, { immediate: true })
 
 async function loadChoices() {
+  if (manual.value) return
   try {
     const data = await retentionRequest(() => api.retentionParcelsGet({
       category: RetentionParcelsGetCategoryEnum.AllInStock, page: 1, pageSize: 100,
@@ -91,8 +95,9 @@ async function run(task: () => Promise<void>) {
 function submit(result: PickupReviewResultEnum) {
   return run(async () => {
     const parcel = current.value
-    if (!parcel) {
-      error.value = '请选择待核实包裹！'
+    const parcelId = manual.value ? parcelIdInput.value.trim() : parcel?.parcelId
+    if (!parcelId) {
+      error.value = manual.value ? '请输入包裹编号！' : '请选择待核实包裹！'
       return
     }
     const review: PickupReview = { result }
@@ -102,15 +107,14 @@ function submit(result: PickupReviewResultEnum) {
       if (relation.value !== '') review.relation = relation.value
     }
     if (result === PickupReviewResultEnum.Unlocated) review.description = description.value
-    const wasOccupied = parcel.occupied
     const response = await retentionRequest(() => api.parcelsParcelIdSupplementalPickupPost({
-      parcelId: parcel.parcelId, pickupReview: review,
+      parcelId, pickupReview: review,
     }))
     receipt.value = response.pickup ?? null
     resultLocation.value = response.location ?? ''
     switch (response.result) {
       case ReviewResultResultEnum.Supplemented:
-        info.value = wasOccupied ? '已补登出库，库位已释放' : '已补登出库，原层件数不变'
+        info.value = !parcel ? '已补登出库' : parcel.occupied ? '已补登出库，库位已释放' : '已补登出库，原层件数不变'
         break
       case ReviewResultResultEnum.Existing:
         info.value = '该包裹已登记出库，请核对原记录！'
@@ -137,7 +141,10 @@ onMounted(loadChoices)
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="info" role="status">{{ info }}</p>
     <fieldset :disabled="busy">
-      <label class="picker">选择待核实包裹（在库已上架）
+      <label v-if="manual" class="picker">包裹编号
+        <input v-model="parcelIdInput" maxlength="32" placeholder="输入待核实的包裹编号" @input="resetForm" />
+      </label>
+      <label v-else class="picker">选择待核实包裹（在库已上架）
         <select :value="current?.parcelId ?? ''" aria-label="选择待核实包裹" @change="pick">
           <option value="">请选择包裹</option>
           <option v-for="row in choiceList" :key="row.parcelId" :value="row.parcelId">

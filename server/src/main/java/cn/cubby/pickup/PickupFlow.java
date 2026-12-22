@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 /**
- * C02、F02 通过 {@link ParcelFlow.Pickup} 调用 B02 补登和出库照片读取。
+ * F02 通过 {@link ParcelFlow.Pickup} 调用 B02 补登和出库照片读取。
  * 与扫码登记分开成独立 Bean，测试可单独替换本接口而不影响 {@link PickupService}。
  */
 @Service

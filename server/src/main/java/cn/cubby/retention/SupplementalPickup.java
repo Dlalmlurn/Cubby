@@ -8,7 +8,7 @@ import cn.cubby.exception.Investigations;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -28,10 +28,10 @@ class SupplementalPickup {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final Investigations investigations;
-    private final Optional<PickupOutbound> outbound;
+    private final PickupOutbound outbound;
 
     SupplementalPickup(JdbcTemplate db, TransactionTemplate tx, Clock clock, Investigations investigations,
-                       Optional<PickupOutbound> outbound) {
+                       PickupOutbound outbound) {
         this.db = db;
         this.tx = tx;
         this.clock = clock;
@@ -129,7 +129,8 @@ class SupplementalPickup {
     }
 
     private ReviewResult taken(String parcelId, PickupReview input, String operator) {
-        return tx.execute(status -> {
+        var smsResult = new AtomicReference<>(PickupReceipt.SmsResultEnum.SKIPPED);
+        ReviewResult review = tx.execute(status -> {
             ParcelState p = lock(parcelId);
             if (p == null) throw notReady();
             PickupReceipt receipt = existing(parcelId);
@@ -159,13 +160,9 @@ class SupplementalPickup {
             } else if (input.getRelation() != null) {
                 throw new BusinessException(400, INVALID_RELATION, "请核对取件人和取件关系！");
             }
-            String finalPicker = pickerId;
-            Integer finalRelation = relation;
             PickupReceipt result;
             try {
-                PickupOutbound service = outbound.orElseThrow(() ->
-                        new BusinessException(500, RETENTION_FAILED, "提交失败，请重试！"));
-                result = service.supplement(parcelId, operator, finalPicker, finalRelation);
+                result = outbound.supplement(parcelId, operator, pickerId, relation, smsResult);
             } catch (BusinessException ex) {
                 switch (ex.code()) {
                     case COUNT_MISMATCH, KIOSK_COUNT_MISMATCH ->
@@ -192,11 +189,14 @@ class SupplementalPickup {
                             WHERE parcel_id=? AND pickup_method=3 AND oper_id=?
                               AND picker_id IS NOT DISTINCT FROM ? AND picker_relation IS NOT DISTINCT FROM ?
                               AND parcel_status=2 AND NOT is_occupying
-                            """, parcelId, operator, finalPicker, finalRelation).isEmpty()) {
+                            """, parcelId, operator, pickerId, relation).isEmpty()) {
                 throw new BusinessException(500, RETENTION_FAILED, "提交失败，请重试！");
             }
             return new ReviewResult(ReviewResult.ResultEnum.SUPPLEMENTED, parcelId).pickup(result);
         });
+        // B02 的短信回调在最外层事务提交后才完成。
+        review.getPickup().smsResult(smsResult.get());
+        return review;
     }
 
     private ReviewResult unlocated(String parcelId, PickupReview input, String operator) {

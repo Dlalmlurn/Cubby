@@ -1,47 +1,56 @@
 package cn.cubby.retention;
 
 import cn.cubby.AcceptanceTest;
-import cn.cubby.account.BusinessNotices;
-import cn.cubby.api.model.PickupReceipt;
 import cn.cubby.common.JobSchedule;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 class RetentionTest extends AcceptanceTest {
-    @MockitoBean PickupOutbound outbound;
+    @TempDir static Path directory;
     @Autowired ApplicationEventPublisher events;
     @Autowired TransactionTemplate tx;
-    @Autowired BusinessNotices notices;
+
+    @DynamicPropertySource
+    static void photos(DynamicPropertyRegistry registry) {
+        registry.add("cubby.pickup.photo-directory", () -> directory.toString());
+    }
 
     String staff;
 
@@ -271,6 +280,24 @@ class RetentionTest extends AcceptanceTest {
         scan();
         assertThat(calls.get()).isEqualTo(4);
         assertThat(count("retention_sms")).isEqualTo(2);
+    }
+
+    @Test @DisplayName("TC-C01-03 人工催领区分发送失败与成功时间保存失败")
+    void manualReminderFailures() throws Exception {
+        shelf("01", 1, 1);
+        LocalDateTime in = LocalDateTime.of(2026, 5, 31, 10, 0);
+        parcel("P4", "13800000004", null, "01", 1, "0004", in, 48, in.plusHours(24), in, true);
+        doReturn(false, true).when(sms).send(anyString(), anyString());
+        assertThat(reminder("P4", staff, 502).path("code").asText()).isEqualTo("SMS_FAILED");
+        db.execute("ALTER TABLE retention_sms ADD CONSTRAINT test_sent CHECK (sent_time IS NULL)");
+        try {
+            assertThat(reminder("P4", staff, 500).path("code").asText()).isEqualTo("SMS_SAVE_FAILED");
+        } finally {
+            db.execute("ALTER TABLE retention_sms DROP CONSTRAINT test_sent");
+        }
+        assertThat(count("retention_sms WHERE sent_time IS NULL")).isOne();
+        scan();
+        verify(sms, times(2)).send(anyString(), anyString());
     }
 
     @Test @DisplayName("TC-C01-04 超期移架和盘点")
@@ -544,44 +571,12 @@ class RetentionTest extends AcceptanceTest {
                 .get("accessToken").asText();
     }
 
-    // 仅在测试内模拟 B02 的数据库写入与通知，验证 C02 的事务边界和回执校验。
-    void stubOutbound() {
-        doAnswer(invocation -> b02(invocation.getArgument(0), invocation.getArgument(1),
-                invocation.getArgument(2), invocation.getArgument(3)))
-                .when(outbound).supplement(anyString(), anyString(), any(), any());
-    }
-
-    PickupReceipt b02(String parcelId, String operator, String picker, Integer relation) {
-        var parcel = db.queryForMap("""
-                SELECT shelf_no,layer_no,is_occupying,recipient_id FROM parcel WHERE parcel_id=?
-                """, parcelId);
-        LocalDateTime now = LocalDateTime.now(clock).withNano(0);
-        long pickupId = db.queryForObject("""
-                INSERT INTO pickup_record(parcel_id,pickup_method,oper_id,picker_id,picker_relation,register_time)
-                VALUES (?,3,?,?,?,?) RETURNING pickup_id
-                """, Long.class, parcelId, operator, picker, relation, now);
-        boolean wasOccupying = Boolean.TRUE.equals(parcel.get("is_occupying"));
-        db.update("UPDATE parcel SET parcel_status=2,is_occupying=false WHERE parcel_id=?", parcelId);
-        if (wasOccupying) {
-            db.update("UPDATE shelf_location SET stored_count=stored_count-1 WHERE shelf_no=? AND layer_no=?",
-                    parcel.get("shelf_no"), parcel.get("layer_no"));
-        }
-        notices.pickedUp(parcelId, false);
-        boolean bound = parcel.get("recipient_id") != null;
-        var receipt = new PickupReceipt(parcelId, pickupId, PickupReceipt.MethodEnum.NUMBER_3,
-                RetentionSupport.offset(now, clock), PickupReceipt.SmsResultEnum.SENT,
-                bound ? PickupReceipt.AppResultEnum.RECORDED : PickupReceipt.AppResultEnum.SKIPPED, false);
-        if (relation != null) receipt.relation(PickupReceipt.RelationEnum.fromValue(relation));
-        return receipt;
-    }
-
     @Test @DisplayName("TC-C02-02 取件人未知的补登")
     void unknownPickerSupplement() throws Exception {
         String op2 = operator2();
         shelf("01", 1, 1);
         LocalDateTime in = LocalDateTime.of(2026, 5, 31, 10, 0);
         parcel("P11", "13800000011", null, "01", 1, "0011", in, 48, LocalDateTime.of(2026, 6, 1, 10, 0), in, true);
-        stubOutbound();
         clearInvocations(sms);
         advance(0);
 
@@ -592,10 +587,22 @@ class RetentionTest extends AcceptanceTest {
         assertThat(occupying("P11")).isTrue();
         assertThat(stock("01", 1)).isOne();
 
+        db.update("UPDATE shelf_location SET stored_count=2 WHERE shelf_no='01' AND layer_no=1");
+        var mismatch = review("P11", Map.of("result", "TAKEN"), op2, 409);
+        assertThat(mismatch.path("code").asText()).isEqualTo("COUNT_MISMATCH");
+        assertThat(stock("01", 1)).isEqualTo(2);
+        assertThat(occupying("P11")).isTrue();
+        assertThat(status("P11")).isZero();
+        assertThat(count("pickup_record")).isZero();
+        assertThat(count("notice_message")).isZero();
+        verifyNoInteractions(sms);
+        submit("shelf-locations/recount", Map.of("shelfNo", "01", "layerNo", 1), op2, 200);
+
         var first = review("P11", Map.of("result", "TAKEN"), op2, 201);
         assertThat(first.path("result").asText()).isEqualTo("SUPPLEMENTED");
         assertThat(first.path("parcelId").asText()).isEqualTo("P11");
         var pickup = first.path("pickup");
+        assertThat(pickup.path("pickupId").asLong()).isPositive();
         assertThat(pickup.path("method").asInt()).isEqualTo(3);
         assertThat(pickup.path("registerTime").asText()).isEqualTo("2026-06-01T10:00:00+08:00");
         assertThat(pickup.path("smsResult").asText()).isEqualTo("SENT");
@@ -626,6 +633,22 @@ class RetentionTest extends AcceptanceTest {
         assertThat(again.path("pickup").path("confirmedLost").asBoolean()).isFalse();
         assertThat(count("pickup_record")).isOne();
         assertThat(stock("01", 1)).isZero();
+        verify(sms).send(eq("13800000011"), contains("工作人员补登"));
+    }
+
+    @Test @DisplayName("TC-C02-02 补登提交后短信失败仍保留回执，重试不重发")
+    void supplementSmsFailure() throws Exception {
+        shelf("01", 1, 1);
+        LocalDateTime in = LocalDateTime.of(2026, 5, 31, 10, 0);
+        parcel("P11", "13800000011", null, "01", 1, "0011", in, 48, in.plusHours(24), in, true);
+        doReturn(false).when(sms).send(anyString(), anyString());
+        var saved = review("P11", Map.of("result", "TAKEN"), staff, 201);
+        assertThat(saved.at("/pickup/smsResult").asText()).isEqualTo("FAILED");
+        var retry = review("P11", Map.of("result", "TAKEN"), staff, 200);
+        assertThat(retry.at("/pickup/pickupId")).isEqualTo(saved.at("/pickup/pickupId"));
+        assertThat(retry.at("/pickup/smsResult").asText()).isEqualTo("SKIPPED");
+        verify(sms).send(anyString(), anyString());
+        assertThat(stock("01", 1)).isZero();
     }
 
     @Test @DisplayName("TC-C02-03 超期区漏扫核实")
@@ -633,14 +656,13 @@ class RetentionTest extends AcceptanceTest {
         String student = register("13800000001");
         String u1 = db.queryForObject("SELECT user_id FROM user_account WHERE mobile='13800000001'", String.class);
         db.update("INSERT INTO user_account(user_id,mobile) VALUES ('U2','13800000002')");
-        shelf("01", 1, 1);
+        shelf("01", 1, 2);
         LocalDateTime in = LocalDateTime.of(2026, 5, 30, 9, 0);
         LocalDateTime remind = LocalDateTime.of(2026, 5, 31, 9, 0);
         parcel("P12", "13800000001", u1, "01", 1, "0012", in, 48, remind, in, true);
-        db.update("UPDATE parcel SET is_occupying=false WHERE parcel_id='P12'");
         LocalDateTime otherIn = LocalDateTime.of(2026, 5, 31, 10, 0);
         parcel("P13", "13800000013", null, "01", 1, "0013", otherIn, 72, LocalDateTime.of(2026, 6, 2, 10, 0), otherIn, true);
-        stubOutbound();
+        move("P12", true, staff, 200);
         clearInvocations(sms);
         advance(0);
         assertThat(ledger("?category=OVERDUE&shelfNo=01", staff, 200).path("total").asInt()).isOne();
@@ -677,8 +699,8 @@ class RetentionTest extends AcceptanceTest {
         assertThat(ledger("?category=OVERDUE&shelfNo=01", staff, 200).path("total").asInt()).isZero();
         assertThat(count("notice_message WHERE recipient_id='" + u1 + "' AND parcel_id='P12'")).isOne();
         assertThat(db.queryForObject("SELECT content FROM notice_message WHERE parcel_id='P12'", String.class))
-                .contains("补登出库", "代取");
-        verify(sms, times(1)).send(eq("13800000001"), contains("补登出库"));
+                .contains("工作人员补登", "非本人代取");
+        verify(sms, times(1)).send(eq("13800000001"), contains("工作人员补登"));
         assertThat(student).isNotBlank();
     }
 
@@ -731,73 +753,50 @@ class RetentionTest extends AcceptanceTest {
         LocalDateTime in = LocalDateTime.of(2026, 5, 30, 10, 0);
         parcel("P14", "13800000001", u1, "01", 1, "0014", in, 48,
                 LocalDateTime.of(2026, 5, 31, 10, 0), in, true);
-        stubOutbound();
         clearInvocations(sms);
         advance(0);
 
-        CountDownLatch locked = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        AtomicReference<Throwable> selfFailure = new AtomicReference<>();
-        AtomicReference<Long> selfPickupId = new AtomicReference<>();
-        LocalDateTime registerTime = LocalDateTime.now(clock).withNano(0);
-        Thread self = new Thread(() -> {
-            try {
-                selfPickupId.set(tx.execute(status -> {
-                    db.queryForObject("SELECT 1 FROM parcel WHERE parcel_id='P14' FOR UPDATE", Integer.class);
-                    long id = db.queryForObject("""
-                            INSERT INTO pickup_record(parcel_id,picker_id,pickup_method,photo_ref,picker_relation,register_time)
-                            VALUES ('P14',?,0,'self-photo',0,?) RETURNING pickup_id
-                            """, Long.class, u1, registerTime);
-                    db.update("UPDATE parcel SET parcel_status=2,is_occupying=false WHERE parcel_id='P14'");
-                    db.update("UPDATE shelf_location SET stored_count=stored_count-1 WHERE shelf_no='01' AND layer_no=1");
-                    notices.pickedUp("P14", false);
-                    locked.countDown();
-                    try {
-                        release.await(5, TimeUnit.SECONDS);
-                    } catch (InterruptedException ex) {
-                        Thread.currentThread().interrupt();
-                    }
-                    return id;
-                }));
-            } catch (Throwable ex) {
-                selfFailure.set(ex);
-                locked.countDown();
-            }
-        });
-        self.start();
-        assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(selfFailure.get()).isNull();
+        String kiosk = submit("device-sessions", Map.of("deviceId", "KIOSK-01", "credential", "device-test"),
+                null, 200).path("accessToken").asText();
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        var file = new MockMultipartFile("photo", "现场.png", "image/png", bytes.toByteArray());
+        String photo = request(multipart("/api/parcels/P14/pickup-photo").file(file), kiosk, 200).asText();
+        String identity = request(post("/api/me/identity-code"), student, 200).path("identityCode").asText();
+        var scan = Map.of("parcelId", "P14", "pickupCode", "01-1-0014", "matched", true,
+                "identityCode", identity, "photoRef", photo);
 
-        ExecutorService pool = Executors.newSingleThreadExecutor();
-        try {
-            Future<JsonNode> staffCall = pool.submit(() -> review("P14", Map.of("result", "TAKEN"), staff, 200));
-            long deadline = System.currentTimeMillis() + 3000;
-            while (System.currentTimeMillis() < deadline) {
-                Integer waiting = db.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class);
-                if (waiting != null && waiting > 0) break;
-                Thread.sleep(20);
-            }
-            release.countDown();
-            self.join(5000);
-            assertThat(selfFailure.get()).isNull();
-            JsonNode result = staffCall.get(5, TimeUnit.SECONDS);
+        record Calls(Future<JsonNode> kiosk, Future<JsonNode> staff) {}
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Calls calls = tx.execute(status -> {
+                // 暂锁货架层，让扫码先取得包裹锁，再让补登等待扫码提交。
+                db.queryForObject("SELECT stored_count FROM shelf_location WHERE shelf_no='01' AND layer_no=1 FOR UPDATE",
+                        Integer.class);
+                var self = pool.submit(() -> submit("pickups", scan, kiosk, 201));
+                await().atMost(5, TimeUnit.SECONDS).until(() -> count("pg_locks WHERE NOT granted") == 1);
+                var staffCall = pool.submit(() -> review("P14", Map.of("result", "TAKEN"), staff, 200));
+                await().atMost(5, TimeUnit.SECONDS).until(() -> count("pg_locks WHERE NOT granted") == 2);
+                return new Calls(self, staffCall);
+            });
+            JsonNode saved = calls.kiosk().get(5, TimeUnit.SECONDS);
+            assertThat(saved.path("smsResult").asText()).isEqualTo("SENT");
+            assertThat(saved.path("appResult").asText()).isEqualTo("RECORDED");
+            JsonNode result = calls.staff().get(5, TimeUnit.SECONDS);
             assertThat(result.path("result").asText()).isEqualTo("EXISTING");
             var pickup = result.path("pickup");
-            assertThat(pickup.path("pickupId").asLong()).isEqualTo(selfPickupId.get());
+            assertThat(pickup.path("pickupId").asLong()).isPositive().isEqualTo(saved.path("pickupId").asLong());
             assertThat(pickup.path("method").asInt()).isZero();
             assertThat(pickup.path("registerTime").asText()).isEqualTo("2026-06-01T10:00:00+08:00");
             assertThat(pickup.path("relation").asInt()).isZero();
             assertThat(pickup.path("smsResult").asText()).isEqualTo("SKIPPED");
             assertThat(pickup.path("appResult").asText()).isEqualTo("SKIPPED");
             assertThat(pickup.path("confirmedLost").asBoolean()).isFalse();
-        } finally {
-            pool.shutdownNow();
         }
 
         assertThat(count("pickup_record WHERE parcel_id='P14'")).isOne();
         assertThat(count("pickup_record WHERE parcel_id='P14' AND pickup_method=0")).isOne();
         assertThat(count("notice_message WHERE parcel_id='P14' AND recipient_id='" + u1 + "'")).isOne();
-        verify(sms, times(1)).send(eq("13800000001"), contains("自助出库"));
+        verify(sms, times(1)).send(eq("13800000001"), contains("自助扫码"));
         assertThat(stock("01", 1)).isZero();
         assertThat(status("P14")).isEqualTo(2);
         assertThat(occupying("P14")).isFalse();
