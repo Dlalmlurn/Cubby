@@ -1,7 +1,6 @@
 package cn.cubby.sendhandle;
 
 import cn.cubby.api.EApi;
-import cn.cubby.api.HApi;
 import cn.cubby.api.model.*;
 import cn.cubby.common.AllowedRoles;
 import cn.cubby.common.ApiErrors.Body;
@@ -30,13 +29,11 @@ public class SendHandleController implements EApi {
     private final SendHandling handling;
     private final SendLedger ledger;
     private final SendCollection collection;
-    private final SendCancellation cancellation;
 
-    SendHandleController(SendHandling handling, SendLedger ledger, SendCollection collection, SendCancellation cancellation) {
+    SendHandleController(SendHandling handling, SendLedger ledger, SendCollection collection) {
         this.handling = handling;
         this.ledger = ledger;
         this.collection = collection;
-        this.cancellation = cancellation;
     }
 
     @InitBinder
@@ -95,19 +92,10 @@ public class SendHandleController implements EApi {
         return ResponseEntity.ok(ledger.daily(date));
     }
 
-    // 仅映射 H01 柜台入口。H 接入时由其控制器接管此映射，复用 SendCancellation。
-    @PostMapping(HApi.PATH_SEND_ORDERS_ORDER_ID_CANCELLATION_POST)
-    @AllowedRoles(value = OPERATOR, deniedCode = SEND_FORBIDDEN, deniedMessage = "当前账户无权办理寄件业务！")
-    public ResponseEntity<SendCancel> cancel(@PathVariable String orderId) {
-        return ResponseEntity.ok(cancellation.onsite(orderId));
-    }
-
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
-    ResponseEntity<Body> failed(Exception ex, HttpServletRequest request) {
+    ResponseEntity<Body> failed(Exception ex) {
         LoggerFactory.getLogger(getClass()).error("寄件提交失败，异常类型 {}", ex.getClass().getSimpleName());
-        var error = request.getRequestURI().endsWith("/cancellation")
-                ? new Body(CANCEL_FAILED, "取消失败，请重试！") : new Body(SUBMIT_FAILED, "提交失败，请重试！");
-        return ResponseEntity.internalServerError().body(error);
+        return ResponseEntity.internalServerError().body(new Body(SUBMIT_FAILED, "提交失败，请重试！"));
     }
 
     @ExceptionHandler({BindException.class, ConstraintViolationException.class, TypeMismatchException.class,

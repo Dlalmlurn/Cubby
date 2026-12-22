@@ -27,6 +27,7 @@ import cn.cubby.generated.models.SendOrder
 import cn.cubby.generated.models.SendQuote
 import cn.cubby.generated.models.SendQuoteRequest
 import cn.cubby.generated.models.SendRequest
+import cn.cubby.student.cancel.CancelOrderSection
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -429,6 +430,7 @@ internal fun OrderDetail(network: CubbyNetwork, logout: () -> Unit) {
                 Text("下单 " + detail.orderTime.take(19).replace('T', ' '))
                 Text("预计运费 " + (detail.estimatedFee?.let { "$it 元" } ?: "暂无估价，请到站核价。"))
                 detail.actualFee?.let { Text("核定运费 $it 元 · 实重 ${detail.actualWeight.orEmpty()} 千克") }
+                CancelOrderSection(network, detail, logout) { selected = it }
                 TextButton(onClick = {
                     latestRequest += 1
                     detailLoading = false
