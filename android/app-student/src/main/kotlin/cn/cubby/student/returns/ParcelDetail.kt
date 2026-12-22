@@ -142,7 +142,7 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
     if (message.isNotEmpty()) Text(message, Modifier.padding(vertical = 6.dp))
     val current = selected
     if (current == null) {
-        Row(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("READY" to "待取", "OUT" to "已出库", "RETURNED" to "已退回").forEach { (key, label) ->
                 FilterChip(selected = tab == key, onClick = { tab = key; page = 1 }, label = { Text(label) })
             }
