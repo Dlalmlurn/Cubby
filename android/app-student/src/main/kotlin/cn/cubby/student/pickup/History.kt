@@ -73,7 +73,7 @@ internal fun History(network: CubbyNetwork, logout: () -> Unit) {
         TextButton({ refresh++ }, enabled = !loading) { Text("刷新") }
         TextButton(logout) { Text("退出") }
     }
-    Row(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("全部", "已出库", "已退回").forEach { tab ->
             FilterChip(selected = filter == tab, onClick = { filter = tab }, label = { Text(tab) })
         }
