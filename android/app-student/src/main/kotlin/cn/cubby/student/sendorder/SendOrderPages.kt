@@ -1,5 +1,6 @@
 package cn.cubby.student.sendorder
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -88,44 +90,7 @@ private fun SendCodeBarcode(value: String) {
 
 @Composable
 internal fun SendHome(network: CubbyNetwork, logout: () -> Unit) {
-    var orders by remember { mutableStateOf(emptyList<SendOrder>()) }
-    var error by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
-    var refresh by remember { mutableIntStateOf(0) }
-    LaunchedEffect(refresh) {
-        loading = true
-        error = ""
-        try {
-            val api = network.retrofit.create(DApi::class.java)
-            orders = network.request { api.sendOrdersGet(page = 1, pageSize = 20) }.items
-        } catch (failure: ApiFailure) {
-            if (!network.hasSession()) logout() else error = failure.message.orEmpty()
-        } finally {
-            loading = false
-        }
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("寄件首页", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        TextButton({ refresh++ }, enabled = !loading) { Text("刷新") }
-        TextButton(onClick = logout) { Text("退出") }
-    }
-    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-    if (loading) CircularProgressIndicator()
-    if (!loading && error.isEmpty() && orders.isEmpty()) Text("暂无寄件订单", Modifier.padding(top = 48.dp))
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(orders, key = { it.orderId }) { order ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(order.carrierName.value + " · " + order.itemType.value + " · " + submitState(order))
-                    Text("寄件码 " + order.sendCode, style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("收件 " + order.receiverName + " " + order.receiverAddress)
-                    Text("预计运费 " + (order.estimatedFee?.let { "¥ $it" } ?: "现场核价"),
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    }
+    OrderDetail(network, listTitle = "寄件首页", logout = logout)
 }
 
 @Composable
@@ -157,6 +122,22 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
 
 @Composable
 internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
+    var createdOrderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var createdOrder by remember { mutableStateOf<SendOrder?>(null) }
+    if (createdOrderId != null) {
+        OrderDetail(
+            network,
+            initialOrderId = createdOrderId,
+            initialOrder = createdOrder,
+            newOrder = {
+                createdOrder = null
+                createdOrderId = null
+            },
+            logout = logout,
+        )
+        return
+    }
+
     val context = LocalContext.current
     val store = remember { DraftStore(File(context.filesDir, "send-drafts")) }
     var userId by remember { mutableStateOf<String?>(null) }
@@ -172,7 +153,6 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var detailAddress by remember { mutableStateOf("") }
     var suggestions by remember { mutableStateOf(emptyList<SendAddress>()) }
     var quote by remember { mutableStateOf<SendQuote?>(null) }
-    var created by remember { mutableStateOf<SendOrder?>(null) }
     var notice by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -240,17 +220,6 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
-        created?.let { order ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("寄件订单已提交", style = MaterialTheme.typography.titleMedium)
-                    Text("寄件码：${order.sendCode}", style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("订单号 ${order.orderId} · " + submitState(order))
-                    Text("预计运费 " + (order.estimatedFee?.let { "$it 元" } ?: "暂无估价，请到站核价。"))
-                }
-            }
-        }
         Picker("快递公司", CARRIERS, carrier) { carrier = it; invalidateQuote() }
         Picker("物品类型", ITEM_TYPES, itemType) { itemType = it; invalidateQuote() }
         if (regions.isNotEmpty()) {
@@ -321,8 +290,8 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                             detailAddress = detailAddress.trim().ifEmpty { null },
                         ))
                     }
-                    created = order
-                    notice = "寄件订单已提交，寄件码：${order.sendCode}"
+                    createdOrder = order
+                    createdOrderId = order.orderId
                 }
             }) { Text("提交寄件") }
         }
@@ -387,83 +356,85 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
 }
 
 @Composable
-internal fun OrderDetail(network: CubbyNetwork, logout: () -> Unit) {
+internal fun OrderDetail(
+    network: CubbyNetwork,
+    listTitle: String = "订单列表",
+    initialOrderId: String? = null,
+    initialOrder: SendOrder? = null,
+    newOrder: (() -> Unit)? = null,
+    logout: () -> Unit,
+) {
+    var selectedOrderId by rememberSaveable(initialOrderId) { mutableStateOf(initialOrderId) }
+    val orderId = selectedOrderId
     var orders by remember { mutableStateOf(emptyList<SendOrder>()) }
-    var selected by remember { mutableStateOf<SendOrder?>(null) }
-    var error by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
-    var detailLoading by remember { mutableStateOf(false) }
-    var latestRequest by remember { mutableIntStateOf(0) }
+    var detail by remember { mutableStateOf(initialOrder?.takeIf { it.orderId == orderId }) }
     var refresh by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(refresh) {
-        loading = true
-        error = ""
+    var error by remember(orderId, refresh) { mutableStateOf("") }
+    var loading by remember(orderId, refresh) { mutableStateOf(detail == null || refresh > 0) }
+    fun returnToList() {
+        selectedOrderId = null
+        detail = null
+    }
+
+    BackHandler(enabled = orderId != null, onBack = ::returnToList)
+    LaunchedEffect(orderId, refresh) {
+        if (!loading) return@LaunchedEffect
         try {
             val api = network.retrofit.create(DApi::class.java)
-            orders = network.request { api.sendOrdersGet(page = 1, pageSize = 20) }.items
+            if (orderId == null) {
+                orders = network.request { api.sendOrdersGet(page = 1, pageSize = 20) }.items
+            } else {
+                detail = network.request { api.sendOrdersOrderIdGet(orderId) }
+            }
         } catch (failure: ApiFailure) {
             if (!network.hasSession()) logout() else error = failure.message.orEmpty()
         } finally {
             loading = false
         }
     }
+
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("订单详情", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Text(if (orderId == null) listTitle else "订单详情",
+            Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        if (newOrder != null) TextButton(onClick = newOrder) { Text("再寄一单") }
         TextButton({ refresh++ }, enabled = !loading) { Text("刷新") }
         TextButton(onClick = logout) { Text("退出") }
     }
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-    if (loading || detailLoading) CircularProgressIndicator()
-    val detail = selected
-    if (detail != null) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(detail.carrierName.value + " · " + detail.itemType.value + " · " + submitState(detail))
-                Text("寄件码 " + detail.sendCode, style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary)
-                SendCodeBarcode(detail.sendCode)
-                Text("订单号 " + detail.orderId)
-                Text("寄 " + detail.senderName + " " + detail.senderMobile)
-                Text("收 " + detail.receiverName + " " + detail.receiverMobile)
-                Text(detail.receiverAddress)
-                Text("下单 " + detail.orderTime.take(19).replace('T', ' '))
-                Text("预计运费 " + (detail.estimatedFee?.let { "$it 元" } ?: "暂无估价，请到站核价。"))
-                detail.actualFee?.let { Text("核定运费 $it 元 · 实重 ${detail.actualWeight.orEmpty()} 千克") }
-                CancelOrderSection(network, detail, logout) { selected = it }
-                TextButton(onClick = {
-                    latestRequest += 1
-                    detailLoading = false
-                    error = ""
-                    selected = null
-                }) { Text("返回订单列表") }
+    if (loading) CircularProgressIndicator()
+    if (orderId != null) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            detail?.let { order ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(order.carrierName.value + " · " + order.itemType.value + " · " + submitState(order))
+                        Text("寄件码 " + order.sendCode, style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        SendCodeBarcode(order.sendCode)
+                        Text("订单号 " + order.orderId)
+                        Text("寄 " + order.senderName + " " + order.senderMobile)
+                        Text("收 " + order.receiverName + " " + order.receiverMobile)
+                        Text(order.receiverAddress)
+                        Text("下单 " + order.orderTime.take(19).replace('T', ' '))
+                        Text("预计运费 " + (order.estimatedFee?.let { "$it 元" } ?: "暂无估价，请到站核价。"))
+                        order.actualFee?.let { Text("核定运费 $it 元 · 实重 ${order.actualWeight.orEmpty()} 千克") }
+                        CancelOrderSection(network, order, logout) { detail = it }
+                    }
+                }
             }
+            TextButton(onClick = ::returnToList) { Text("返回订单列表") }
         }
     } else if (!loading && orders.isNotEmpty()) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(orders, key = { it.orderId }) { order ->
-                Card(Modifier.fillMaxWidth().clickable {
-                    latestRequest += 1
-                    val token = latestRequest
-                    error = ""
-                    detailLoading = true
-                    scope.launch {
-                        try {
-                            val api = network.retrofit.create(DApi::class.java)
-                            val result = network.request { api.sendOrdersOrderIdGet(order.orderId) }
-                            if (token == latestRequest) selected = result
-                        } catch (failure: ApiFailure) {
-                            if (token == latestRequest) {
-                                if (!network.hasSession()) logout() else error = failure.message.orEmpty()
-                            }
-                        } finally {
-                            if (token == latestRequest) detailLoading = false
-                        }
-                    }
-                }) {
+                Card(onClick = { selectedOrderId = order.orderId }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(order.carrierName.value + " · " + submitState(order))
-                        Text("寄件码 " + order.sendCode, color = MaterialTheme.colorScheme.primary)
+                        Text(order.carrierName.value + " · " + order.itemType.value + " · " + submitState(order))
+                        Text("寄件码 " + order.sendCode, style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text("收件 " + order.receiverName + " " + order.receiverAddress)
+                        Text("预计运费 " + (order.estimatedFee?.let { "¥ $it" } ?: "现场核价"),
+                            style = MaterialTheme.typography.bodySmall)
                         Text("下单 " + order.orderTime.take(19).replace('T', ' '), style = MaterialTheme.typography.bodySmall)
                     }
                 }
