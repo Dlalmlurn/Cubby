@@ -23,6 +23,7 @@ import cn.cubby.core.network.ApiFailure
 import cn.cubby.core.network.CubbyNetwork
 import cn.cubby.generated.apis.DApi
 import cn.cubby.generated.apis.GApi
+import cn.cubby.generated.models.Account
 import cn.cubby.generated.models.InboundCarrier
 import cn.cubby.generated.models.SendAddress
 import cn.cubby.generated.models.SendOrder
@@ -120,6 +121,11 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 }
 
+// null 表示尚未填写，手动清空和草稿里的空字符串都应保留。
+internal data class SenderFields(val name: String? = null, val mobile: String? = null) {
+    fun withAccount(account: Account) = SenderFields(name ?: account.userName, mobile ?: account.mobile)
+}
+
 @Composable
 internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var createdOrderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -146,8 +152,9 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var itemType by remember { mutableStateOf("") }
     var region by remember { mutableStateOf("") }
     var estimatedWeight by remember { mutableStateOf("") }
-    var senderName by remember { mutableStateOf("") }
-    var senderMobile by remember { mutableStateOf("") }
+    var sender by remember { mutableStateOf(SenderFields()) }
+    val senderName = sender.name.orEmpty()
+    val senderMobile = sender.mobile.orEmpty()
     var receiverName by remember { mutableStateOf("") }
     var receiverMobile by remember { mutableStateOf("") }
     var detailAddress by remember { mutableStateOf("") }
@@ -176,7 +183,9 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
 
     LaunchedEffect(Unit) {
         try {
-            userId = network.request { network.accounts.meGet() }.userId
+            val account = network.request { network.accounts.meGet() }
+            sender = sender.withAccount(account)
+            userId = account.userId
         } catch (failure: ApiFailure) {
             if (!network.hasSession()) {
                 logout()
@@ -251,8 +260,8 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         }
         Field("收件人姓名", receiverName, { receiverName = it })
         Field("收件人手机号", receiverMobile, { receiverMobile = it })
-        Field("寄件人姓名", senderName, { senderName = it })
-        Field("寄件人手机号", senderMobile, { senderMobile = it })
+        Field("寄件人姓名", senderName, { sender = sender.copy(name = it) })
+        Field("寄件人手机号", senderMobile, { sender = sender.copy(mobile = it) })
         Field("预计重量（千克，可空）", estimatedWeight, { estimatedWeight = it; invalidateQuote() })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = {
@@ -338,8 +347,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                                 itemType = draft.itemType
                                 region = draft.region
                                 estimatedWeight = draft.estimatedWeight
-                                senderName = draft.senderName
-                                senderMobile = draft.senderMobile
+                                sender = SenderFields(draft.senderName, draft.senderMobile)
                                 receiverName = draft.receiverName
                                 receiverMobile = draft.receiverMobile
                                 detailAddress = draft.detailAddress
