@@ -37,8 +37,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private class AddressLookup(val keyword: String?)
+
 private val ITEM_TYPES = listOf("文件", "衣物", "日用品", "数码", "食品", "其他")
 private val CARRIERS = InboundCarrier.entries.map { it.value }
+private const val ORDER_PAGE_SIZE = 20
 
 private suspend fun <T> draftIo(fallback: T, work: () -> T): T = try {
     withContext(Dispatchers.IO) { work() }
@@ -170,9 +173,12 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var addressLookup by remember { mutableStateOf<AddressLookup?>(null) }
+    var noMatchingAddresses by remember { mutableStateOf(false) }
+    val formActionsEnabled = !busy && addressLookup == null
 
     fun run(work: suspend () -> Unit) {
-        if (busy) return
+        if (busy || addressLookup != null) return
         busy = true
         error = ""
         notice = ""
@@ -205,6 +211,24 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
             }.map { it.value }
         } catch (failure: ApiFailure) {
             if (!network.hasSession()) logout() else error = failure.message.orEmpty()
+        }
+    }
+
+    val lookup = addressLookup
+    LaunchedEffect(lookup) {
+        if (lookup == null) return@LaunchedEffect
+        try {
+            val api = network.retrofit.create(DApi::class.java)
+            val matches = network.request { api.sendOrdersAddressesGet(lookup.keyword) }
+            if (addressLookup === lookup) {
+                suggestions = matches
+                noMatchingAddresses = matches.isEmpty()
+            }
+        } catch (failure: ApiFailure) {
+            if (!network.hasSession()) logout()
+            else if (addressLookup === lookup) error = failure.message.orEmpty()
+        } finally {
+            if (addressLookup === lookup) addressLookup = null
         }
     }
 
@@ -241,21 +265,27 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
             Picker("收件地区", regions, region) { picked -> region = picked; invalidateQuote() }
         }
         Field("收件地区", region, { region = it; invalidateQuote() })
-        Field("详细地址", detailAddress, { detailAddress = it; invalidateQuote() })
+        Field("详细地址", detailAddress, {
+            detailAddress = it
+            addressLookup = null
+            suggestions = emptyList()
+            noMatchingAddresses = false
+            invalidateQuote()
+        })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = {
-                run {
-                    val api = network.retrofit.create(DApi::class.java)
-                    val keyword = detailAddress.trim().ifEmpty { null }
-                    suggestions = network.request { api.sendOrdersAddressesGet(keyword) }
-                    if (suggestions.isEmpty()) error = "未找到匹配地址。"
-                }
+            Button(enabled = formActionsEnabled, onClick = {
+                error = ""
+                notice = ""
+                suggestions = emptyList()
+                noMatchingAddresses = false
+                addressLookup = AddressLookup(detailAddress.trim().ifEmpty { null })
             }) { Text("联想地址") }
-            OutlinedButton(enabled = !busy && region.isNotEmpty(), onClick = {
+            OutlinedButton(enabled = formActionsEnabled && region.isNotEmpty(), onClick = {
                 region = ""
                 invalidateQuote()
             }) { Text("清空地区") }
         }
+        if (noMatchingAddresses) Text("未找到匹配地址。", color = MaterialTheme.colorScheme.error)
         suggestions.forEach { address ->
             Card(Modifier.fillMaxWidth().clickable { applyAddress(address) }) {
                 Column(Modifier.padding(12.dp)) {
@@ -270,7 +300,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         Field("寄件人手机号", senderMobile, { sender = sender.copy(mobile = it) })
         Field("预计重量（千克，可空）", estimatedWeight, { estimatedWeight = it; invalidateQuote() })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = {
+            Button(enabled = formActionsEnabled, onClick = {
                 run {
                     val api = network.retrofit.create(DApi::class.java)
                     val result = network.request {
@@ -289,7 +319,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                     }
                 }
             }) { Text("试算运费") }
-            Button(enabled = !busy, onClick = {
+            Button(enabled = formActionsEnabled, onClick = {
                 run {
                     val api = network.retrofit.create(DApi::class.java)
                     val order = network.request {
@@ -316,7 +346,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         }
         if (userId == null) Text("账户信息尚未加载，草稿暂不可用。", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = !busy && userId != null, onClick = {
+            OutlinedButton(enabled = formActionsEnabled && userId != null, onClick = {
                 run {
                     val id = userId
                     if (id != null) {
@@ -335,7 +365,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                     }
                 }
             }) { Text("保存草稿") }
-            OutlinedButton(enabled = !busy && userId != null, onClick = {
+            OutlinedButton(enabled = formActionsEnabled && userId != null, onClick = {
                 run {
                     val id = userId
                     if (id != null) {
@@ -358,6 +388,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                                 receiverMobile = draft.receiverMobile
                                 detailAddress = draft.detailAddress
                                 suggestions = emptyList()
+                                noMatchingAddresses = false
                                 invalidateQuote()
                                 notice = "草稿已加载"
                             }
@@ -381,22 +412,33 @@ internal fun OrderDetail(
     var selectedOrderId by rememberSaveable(initialOrderId) { mutableStateOf(initialOrderId) }
     val orderId = selectedOrderId
     var orders by remember { mutableStateOf(emptyList<SendOrder>()) }
+    var page by rememberSaveable { mutableIntStateOf(1) }
+    var total by remember { mutableIntStateOf(0) }
+    val lastPage = (total - 1).coerceAtLeast(0) / ORDER_PAGE_SIZE + 1
     var detail by remember { mutableStateOf(initialOrder?.takeIf { it.orderId == orderId }) }
     var refresh by remember { mutableIntStateOf(0) }
-    var error by remember(orderId, refresh) { mutableStateOf("") }
-    var loading by remember(orderId, refresh) { mutableStateOf(detail == null || refresh > 0) }
+    var error by remember(orderId, page, refresh) { mutableStateOf("") }
+    var loading by remember(orderId, page, refresh) { mutableStateOf(detail == null || refresh > 0) }
     fun returnToList() {
         selectedOrderId = null
         detail = null
     }
 
     BackHandler(enabled = orderId != null, onBack = ::returnToList)
-    LaunchedEffect(orderId, refresh) {
+    LaunchedEffect(orderId, page, refresh) {
         if (!loading) return@LaunchedEffect
         try {
             val api = network.retrofit.create(DApi::class.java)
             if (orderId == null) {
-                orders = network.request { api.sendOrdersGet(page = 1, pageSize = 20) }.items
+                orders = emptyList()
+                val result = network.request { api.sendOrdersGet(page = page, pageSize = ORDER_PAGE_SIZE) }
+                total = result.total
+                val availablePage = (result.total - 1).coerceAtLeast(0) / ORDER_PAGE_SIZE + 1
+                if (page > availablePage) {
+                    page = availablePage
+                } else {
+                    orders = result.items
+                }
             } else {
                 detail = network.request { api.sendOrdersOrderIdGet(orderId) }
             }
@@ -416,6 +458,17 @@ internal fun OrderDetail(
     }
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     if (loading) CircularProgressIndicator()
+    if (orderId == null && lastPage > 1) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton({ page-- }, enabled = !loading && page > 1) { Text("上一页") }
+            Text("第 $page / $lastPage 页 · 共 $total 单")
+            TextButton({ page++ }, enabled = !loading && page < lastPage) { Text("下一页") }
+        }
+    }
     if (orderId != null) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             detail?.let { order ->
