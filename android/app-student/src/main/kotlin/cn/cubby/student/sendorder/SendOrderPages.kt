@@ -164,8 +164,10 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var addressQueryVersion by remember { mutableIntStateOf(0) }
+    var noMatchingAddresses by remember { mutableStateOf(false) }
 
-    fun run(work: suspend () -> Unit) {
+    fun run(isCurrent: () -> Boolean = { true }, work: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = ""
@@ -174,7 +176,8 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
             try {
                 work()
             } catch (failure: ApiFailure) {
-                if (!network.hasSession()) logout() else error = failure.message.orEmpty()
+                if (!network.hasSession()) logout()
+                else if (isCurrent()) error = failure.message.orEmpty()
             } finally {
                 busy = false
             }
@@ -235,14 +238,26 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
             Picker("收件地区", regions, region) { picked -> region = picked; invalidateQuote() }
         }
         Field("收件地区", region, { region = it; invalidateQuote() })
-        Field("详细地址", detailAddress, { detailAddress = it; invalidateQuote() })
+        Field("详细地址", detailAddress, {
+            detailAddress = it
+            addressQueryVersion++
+            suggestions = emptyList()
+            noMatchingAddresses = false
+            invalidateQuote()
+        })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = {
-                run {
+                val queryVersion = addressQueryVersion
+                val keyword = detailAddress.trim().ifEmpty { null }
+                run(isCurrent = { queryVersion == addressQueryVersion }) {
+                    suggestions = emptyList()
+                    noMatchingAddresses = false
                     val api = network.retrofit.create(DApi::class.java)
-                    val keyword = detailAddress.trim().ifEmpty { null }
-                    suggestions = network.request { api.sendOrdersAddressesGet(keyword) }
-                    if (suggestions.isEmpty()) error = "未找到匹配地址。"
+                    val matches = network.request { api.sendOrdersAddressesGet(keyword) }
+                    if (queryVersion == addressQueryVersion) {
+                        suggestions = matches
+                        noMatchingAddresses = matches.isEmpty()
+                    }
                 }
             }) { Text("联想地址") }
             OutlinedButton(enabled = !busy && region.isNotEmpty(), onClick = {
@@ -250,6 +265,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                 invalidateQuote()
             }) { Text("清空地区") }
         }
+        if (noMatchingAddresses) Text("未找到匹配地址。", color = MaterialTheme.colorScheme.error)
         suggestions.forEach { address ->
             Card(Modifier.fillMaxWidth().clickable { applyAddress(address) }) {
                 Column(Modifier.padding(12.dp)) {
@@ -352,6 +368,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                                 receiverMobile = draft.receiverMobile
                                 detailAddress = draft.detailAddress
                                 suggestions = emptyList()
+                                noMatchingAddresses = false
                                 invalidateQuote()
                                 notice = "草稿已加载"
                             }
