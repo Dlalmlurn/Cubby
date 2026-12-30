@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 
 private val ITEM_TYPES = listOf("文件", "衣物", "日用品", "数码", "食品", "其他")
 private val CARRIERS = InboundCarrier.entries.map { it.value }
+private const val ORDER_PAGE_SIZE = 20
 
 private suspend fun <T> draftIo(fallback: T, work: () -> T): T = try {
     withContext(Dispatchers.IO) { work() }
@@ -375,22 +376,33 @@ internal fun OrderDetail(
     var selectedOrderId by rememberSaveable(initialOrderId) { mutableStateOf(initialOrderId) }
     val orderId = selectedOrderId
     var orders by remember { mutableStateOf(emptyList<SendOrder>()) }
+    var page by rememberSaveable { mutableIntStateOf(1) }
+    var total by remember { mutableIntStateOf(0) }
+    val lastPage = (total - 1).coerceAtLeast(0) / ORDER_PAGE_SIZE + 1
     var detail by remember { mutableStateOf(initialOrder?.takeIf { it.orderId == orderId }) }
     var refresh by remember { mutableIntStateOf(0) }
-    var error by remember(orderId, refresh) { mutableStateOf("") }
-    var loading by remember(orderId, refresh) { mutableStateOf(detail == null || refresh > 0) }
+    var error by remember(orderId, page, refresh) { mutableStateOf("") }
+    var loading by remember(orderId, page, refresh) { mutableStateOf(detail == null || refresh > 0) }
     fun returnToList() {
         selectedOrderId = null
         detail = null
     }
 
     BackHandler(enabled = orderId != null, onBack = ::returnToList)
-    LaunchedEffect(orderId, refresh) {
+    LaunchedEffect(orderId, page, refresh) {
         if (!loading) return@LaunchedEffect
         try {
             val api = network.retrofit.create(DApi::class.java)
             if (orderId == null) {
-                orders = network.request { api.sendOrdersGet(page = 1, pageSize = 20) }.items
+                orders = emptyList()
+                val result = network.request { api.sendOrdersGet(page = page, pageSize = ORDER_PAGE_SIZE) }
+                total = result.total
+                val availablePage = (result.total - 1).coerceAtLeast(0) / ORDER_PAGE_SIZE + 1
+                if (page > availablePage) {
+                    page = availablePage
+                } else {
+                    orders = result.items
+                }
             } else {
                 detail = network.request { api.sendOrdersOrderIdGet(orderId) }
             }
@@ -410,6 +422,17 @@ internal fun OrderDetail(
     }
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     if (loading) CircularProgressIndicator()
+    if (orderId == null && lastPage > 1) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton({ page-- }, enabled = !loading && page > 1) { Text("上一页") }
+            Text("第 $page / $lastPage 页 · 共 $total 单")
+            TextButton({ page++ }, enabled = !loading && page < lastPage) { Text("下一页") }
+        }
+    }
     if (orderId != null) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             detail?.let { order ->
