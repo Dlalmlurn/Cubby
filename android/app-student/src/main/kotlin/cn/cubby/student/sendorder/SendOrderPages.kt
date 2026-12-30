@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,6 +130,11 @@ internal data class SenderFields(val name: String? = null, val mobile: String? =
     fun withAccount(account: Account) = SenderFields(name ?: account.userName, mobile ?: account.mobile)
 }
 
+private val senderFieldsSaver = mapSaver<SenderFields>(
+    save = { mapOf("name" to it.name, "mobile" to it.mobile) },
+    restore = { SenderFields(it["name"] as String?, it["mobile"] as String?) },
+)
+
 @Composable
 internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var createdOrderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -151,16 +157,16 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     val store = remember { DraftStore(File(context.filesDir, "send-drafts")) }
     var userId by remember { mutableStateOf<String?>(null) }
     var regions by remember { mutableStateOf(emptyList<String>()) }
-    var carrier by remember { mutableStateOf("") }
-    var itemType by remember { mutableStateOf("") }
-    var region by remember { mutableStateOf("") }
-    var estimatedWeight by remember { mutableStateOf("") }
-    var sender by remember { mutableStateOf(SenderFields()) }
+    var carrier by rememberSaveable { mutableStateOf("") }
+    var itemType by rememberSaveable { mutableStateOf("") }
+    var region by rememberSaveable { mutableStateOf("") }
+    var estimatedWeight by rememberSaveable { mutableStateOf("") }
+    var sender by rememberSaveable(stateSaver = senderFieldsSaver) { mutableStateOf(SenderFields()) }
     val senderName = sender.name.orEmpty()
     val senderMobile = sender.mobile.orEmpty()
-    var receiverName by remember { mutableStateOf("") }
-    var receiverMobile by remember { mutableStateOf("") }
-    var detailAddress by remember { mutableStateOf("") }
+    var receiverName by rememberSaveable { mutableStateOf("") }
+    var receiverMobile by rememberSaveable { mutableStateOf("") }
+    var detailAddress by rememberSaveable { mutableStateOf("") }
     var suggestions by remember { mutableStateOf(emptyList<SendAddress>()) }
     var quote by remember { mutableStateOf<SendQuote?>(null) }
     var notice by remember { mutableStateOf("") }
