@@ -36,6 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private class AddressLookup(val keyword: String?)
+
 private val ITEM_TYPES = listOf("文件", "衣物", "日用品", "数码", "食品", "其他")
 private val CARRIERS = InboundCarrier.entries.map { it.value }
 
@@ -164,11 +166,12 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var addressQueryVersion by remember { mutableIntStateOf(0) }
+    var addressLookup by remember { mutableStateOf<AddressLookup?>(null) }
     var noMatchingAddresses by remember { mutableStateOf(false) }
+    val formActionsEnabled = !busy && addressLookup == null
 
-    fun run(isCurrent: () -> Boolean = { true }, work: suspend () -> Unit) {
-        if (busy) return
+    fun run(work: suspend () -> Unit) {
+        if (busy || addressLookup != null) return
         busy = true
         error = ""
         notice = ""
@@ -176,8 +179,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
             try {
                 work()
             } catch (failure: ApiFailure) {
-                if (!network.hasSession()) logout()
-                else if (isCurrent()) error = failure.message.orEmpty()
+                if (!network.hasSession()) logout() else error = failure.message.orEmpty()
             } finally {
                 busy = false
             }
@@ -202,6 +204,24 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
             }.map { it.value }
         } catch (failure: ApiFailure) {
             if (!network.hasSession()) logout() else error = failure.message.orEmpty()
+        }
+    }
+
+    val lookup = addressLookup
+    LaunchedEffect(lookup) {
+        if (lookup == null) return@LaunchedEffect
+        try {
+            val api = network.retrofit.create(DApi::class.java)
+            val matches = network.request { api.sendOrdersAddressesGet(lookup.keyword) }
+            if (addressLookup === lookup) {
+                suggestions = matches
+                noMatchingAddresses = matches.isEmpty()
+            }
+        } catch (failure: ApiFailure) {
+            if (!network.hasSession()) logout()
+            else if (addressLookup === lookup) error = failure.message.orEmpty()
+        } finally {
+            if (addressLookup === lookup) addressLookup = null
         }
     }
 
@@ -240,27 +260,20 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         Field("收件地区", region, { region = it; invalidateQuote() })
         Field("详细地址", detailAddress, {
             detailAddress = it
-            addressQueryVersion++
+            addressLookup = null
             suggestions = emptyList()
             noMatchingAddresses = false
             invalidateQuote()
         })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = {
-                val queryVersion = addressQueryVersion
-                val keyword = detailAddress.trim().ifEmpty { null }
-                run(isCurrent = { queryVersion == addressQueryVersion }) {
-                    suggestions = emptyList()
-                    noMatchingAddresses = false
-                    val api = network.retrofit.create(DApi::class.java)
-                    val matches = network.request { api.sendOrdersAddressesGet(keyword) }
-                    if (queryVersion == addressQueryVersion) {
-                        suggestions = matches
-                        noMatchingAddresses = matches.isEmpty()
-                    }
-                }
+            Button(enabled = formActionsEnabled, onClick = {
+                error = ""
+                notice = ""
+                suggestions = emptyList()
+                noMatchingAddresses = false
+                addressLookup = AddressLookup(detailAddress.trim().ifEmpty { null })
             }) { Text("联想地址") }
-            OutlinedButton(enabled = !busy && region.isNotEmpty(), onClick = {
+            OutlinedButton(enabled = formActionsEnabled && region.isNotEmpty(), onClick = {
                 region = ""
                 invalidateQuote()
             }) { Text("清空地区") }
@@ -280,7 +293,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         Field("寄件人手机号", senderMobile, { sender = sender.copy(mobile = it) })
         Field("预计重量（千克，可空）", estimatedWeight, { estimatedWeight = it; invalidateQuote() })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = {
+            Button(enabled = formActionsEnabled, onClick = {
                 run {
                     val api = network.retrofit.create(DApi::class.java)
                     val result = network.request {
@@ -299,7 +312,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                     }
                 }
             }) { Text("试算运费") }
-            Button(enabled = !busy, onClick = {
+            Button(enabled = formActionsEnabled, onClick = {
                 run {
                     val api = network.retrofit.create(DApi::class.java)
                     val order = network.request {
@@ -326,7 +339,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         }
         if (userId == null) Text("账户信息尚未加载，草稿暂不可用。", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = !busy && userId != null, onClick = {
+            OutlinedButton(enabled = formActionsEnabled && userId != null, onClick = {
                 run {
                     val id = userId
                     if (id != null) {
@@ -345,7 +358,7 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
                     }
                 }
             }) { Text("保存草稿") }
-            OutlinedButton(enabled = !busy && userId != null, onClick = {
+            OutlinedButton(enabled = formActionsEnabled && userId != null, onClick = {
                 run {
                     val id = userId
                     if (id != null) {
