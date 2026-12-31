@@ -204,20 +204,12 @@ onMounted(() => run(() => load()))
 </template>
 
 <style scoped>
-fieldset { border:0; padding:0; min-width:0 }
-details,section { background:white; border:1px solid #dfe9e6; border-radius:12px; padding:20px; margin:18px 0; overflow:auto }
-summary { cursor:pointer; color:#155e52; font-weight:bold }
-h2 { font-size:18px }
-form,nav { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0 }
-input,select,textarea,button { font:inherit; border:1px solid #cddcd9; padding:9px; border-radius:6px }
-textarea { width:100%; min-height:68px }
-button { background:#155e52; color:white; border:0; cursor:pointer }
-button:disabled { opacity:.45; cursor:default }
-.light,.summary { background:#eaf6f2; color:#155e52 }
-.summary { padding:16px }
-table { width:100%; text-align:left; font-size:14px; border-collapse:collapse }
-td,th,article { padding:12px; border-bottom:1px solid #e6eeeb }
-article p { white-space:pre-wrap; overflow-wrap:anywhere }
-img { max-width:100%; max-height:520px }
-[role=alert] { color:#ac3929; position:sticky; top:8px; background:#fff2ea; padding:14px }
+summary { cursor: pointer; color: var(--accent-ink); font-weight: bold; }
+textarea { width: 100%; min-height: 80px; resize: vertical; }
+.summary { background: var(--bg-subtle); color: var(--ink-secondary); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 16px; }
+article { padding: 12px; border-bottom: 1px solid var(--border-subtle); }
+article p { white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(article, p) button { margin: 4px; }
+img { max-width: 100%; max-height: 520px; }
+[role=alert] { position: sticky; top: 8px; }
 </style>

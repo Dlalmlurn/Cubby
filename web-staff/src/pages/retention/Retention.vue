@@ -307,29 +307,36 @@ onMounted(() => run(() => load()))
 </template>
 
 <style scoped>
-fieldset { border:0; padding:0; min-width:0 }
-section { background:white; border:1px solid #dfe9e6; border-radius:12px; padding:20px; margin:18px 0; overflow:auto }
-h2 { font-size:18px; margin:0 0 10px }
-.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; background:transparent; border:0; padding:0 }
-.stats article { background:white; border:1px solid #dfe9e6; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:4px }
-.stats span { color:#576f6a; font-size:13px }
-.stats strong { font-size:28px; color:#155e52 }
-.stats small { color:#576f6a }
-.hint { color:#576f6a; font-size:14px }
-.actions, form, .pills, .pager, .ops { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0 }
-label { display:flex; flex-direction:column; gap:6px; font-size:14px; color:#35524d }
-input,select,button { font:inherit; border:1px solid #cddcd9; padding:9px; border-radius:6px }
-button { background:#155e52; color:white; border:0; cursor:pointer }
-button:disabled { opacity:.45; cursor:default }
-.light { background:#eaf6f2; color:#155e52 }
-.pills button { background:#f1f6f5; color:#35524d }
-.pills button.active { background:#155e52; color:white }
-table { width:100%; text-align:left; font-size:14px; border-collapse:collapse }
-td,th { padding:12px; border-bottom:1px solid #e6eeeb; vertical-align:top }
-.ops { margin:0; gap:6px }
-.ops button { padding:6px 10px }
-.batch { background:#f6faf9; border-radius:8px; padding:12px 28px; font-size:14px }
-.batch li { margin:4px 0 }
-.detail p { margin:6px 0 }
-[role=alert] { color:#ac3929; position:sticky; top:8px; background:#fff2ea; padding:14px }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.stats article {
+  background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-subtle) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stats span { color: var(--ink-secondary); }
+.stats strong { font-size: 28px; color: var(--accent); }
+.hint { color: var(--ink-muted); font-size: var(--font-small); }
+.actions, .ops { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.filters { align-items: end; }
+label { display: flex; flex-direction: column; gap: 6px; color: var(--ink-secondary); }
+.pills button { background: var(--bg-subtle); border-color: var(--border-strong); color: var(--ink-secondary); }
+.pills button.active { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent-ink); }
+td { vertical-align: top; }
+.ops { gap: 6px; }
+.batch { background: var(--bg-subtle); border-radius: 8px; padding: 12px 28px; font-size: var(--font-table); }
+.batch li { margin: 4px 0; }
+.detail p { margin: 6px 0; }
+.detail button { margin-top: 10px; }
+[role=alert] { position: sticky; top: 8px; }
 </style>

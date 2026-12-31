@@ -1,0 +1,206 @@
+:root {
+  --bg-canvas: #F5F3EE;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #FAF7F2;
+  --border-subtle: #E8E0D5;
+  --border-strong: #D9CEC0;
+  --border-input: #CFC3B3;
+  --ink-primary: #231E1A;
+  --ink-secondary: #5C5248;
+  --ink-muted: #766B60;
+  --accent: #A8551A;
+  --accent-hover: #8F4714;
+  --accent-active: #783A0F;
+  --accent-tint: #F8EFE3;
+  --accent-tint-strong: #F0DFC8;
+  --accent-border: #DFC39F;
+  --accent-ink: #7A3D10;
+  --danger-ink: #B42318;
+  --danger-bg: #FDECEB;
+  --danger-border: #F5C6C2;
+  --success-ink: #1F6B3A;
+  --success-bg: #E9F4EC;
+  --backdrop: rgb(35 30 26 / 45%);
+  --font-small: 14px;
+  --font-table: 15px;
+}
+
+html { font-size: 16px; }
+body { margin: 0; color: var(--ink-primary); font-family: system-ui, sans-serif; }
+h1 { margin: 0; font-size: 28px; }
+h2 { font-size: 20px; }
+h3 { font-size: 17px; }
+a { color: var(--accent-ink); }
+small { font-size: var(--font-small); color: var(--ink-muted); font-weight: normal; }
+dialog { color: inherit; }
+dialog::backdrop { background: var(--backdrop); }
+
+fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+input, select, textarea, button {
+  box-sizing: border-box;
+  min-width: 0;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink-primary);
+  accent-color: var(--accent);
+}
+input:not([type=checkbox], [type=file]), select, textarea, button {
+  padding: 9px 12px;
+  border: 1px solid var(--border-input);
+  border-radius: 7px;
+  background: var(--bg-card);
+}
+::placeholder { color: var(--ink-muted); }
+::file-selector-button {
+  font: inherit;
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-border);
+  padding: 9px 12px;
+  border-radius: 7px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { cursor: pointer; font-weight: 550; }
+button:disabled { opacity: .5; cursor: default; }
+button:enabled:hover { border-color: var(--accent-hover); }
+button:enabled:active { border-color: var(--accent-active); }
+
+/* 入库、出库和退件页用 .primary 指定主操作，其他表单默认使用主按钮。 */
+:where(main > form, main > fieldset, .supplement, .send) button,
+button.primary {
+  color: var(--bg-card);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:where(main > form, main > fieldset, .supplement, .send) button:where(:enabled:hover),
+button.primary:enabled:hover { background: var(--accent-hover); }
+:where(main > form, main > fieldset, .supplement, .send) button:where(:enabled:active),
+button.primary:enabled:active { background: var(--accent-active); }
+button.light, button.plain {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  border-color: var(--accent-border);
+}
+button.light:enabled:hover, button.plain:enabled:hover { background: var(--accent-tint-strong); }
+button.danger { background: var(--danger-ink); border-color: var(--danger-ink); }
+button.danger:enabled:hover { border-color: var(--danger-ink); filter: brightness(.9); }
+[role=status] { background: var(--accent-tint); color: var(--accent-ink); padding: 10px 14px; border-radius: 8px; }
+[role=alert], p.problem, .result.problem, [role=status].failed {
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+td.problem { color: var(--danger-ink); font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--font-table); }
+th, td { padding: 12px; border-bottom: 1px solid var(--border-subtle); }
+th { background: var(--bg-subtle); color: var(--ink-secondary); }
+td button { padding: 6px 10px; font-size: var(--font-small); }
+
+/* 到件、取件和退件共用的总览和台账。 */
+.overview {
+  display: grid;
+  grid-template-columns: 2fr repeat(var(--metrics, 3), 1fr);
+  align-items: center;
+  padding: 24px 28px;
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-subtle) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+.overview h1 { display: flex; align-items: center; gap: 12px; }
+.overview h1::before {
+  content: '';
+  width: 4px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--accent);
+  flex: none;
+}
+.overview h1 + small { display: block; margin-top: 6px; margin-left: 16px; }
+.overview div + div { border-left: 1px solid var(--border-subtle); padding-left: 14%; }
+.overview span { color: var(--ink-secondary); }
+.overview b { display: block; color: var(--accent); font-size: 28px; font-variant-numeric: tabular-nums; }
+.overview b small, h2 small { margin-left: 6px; }
+.overview + [role=status], .send > [role=status] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+:where(.inbound, .pickup, .returns) { max-width: 1480px; margin: auto; }
+:where(.inbound, .pickup, .returns) * { box-sizing: border-box; }
+:where(.inbound, .pickup, .returns) .work {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(360px, 5fr) minmax(340px, 6fr);
+}
+:where(.inbound, .pickup, .returns) .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+:where(.inbound, .pickup, .returns) .chosen { padding: 12px; background: var(--bg-subtle); border-radius: 8px; font-weight: 600; }
+:where(.inbound, .pickup, .returns) .records { margin-top: 16px; }
+:where(.inbound, .pickup, .returns) .scroll { overflow-x: auto; }
+:where(.inbound, .pickup, .returns) :is(th, td) { padding: 12px 14px; white-space: nowrap; }
+:where(.inbound, .pickup, .returns) td b { color: var(--accent-ink); font-family: monospace; }
+:where(.inbound, .pickup, .returns) .pager { margin-top: 16px; justify-content: flex-end; }
+:where(.pickup, .returns) .stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 10px 14px;
+  margin-top: 12px;
+  color: var(--ink-secondary);
+  background: var(--bg-subtle);
+  border-radius: 8px;
+}
+:where(.pickup, .returns) .stats b { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+:where(.pickup, .returns) .note { color: var(--ink-muted); }
+
+/* 工作区卡片及表单 */
+:where(.inbound, .pickup, .returns, main > fieldset) section, main > fieldset details, dialog, .send-panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+main > fieldset :is(details, section) { margin: 18px 0; overflow: auto; }
+main > fieldset :is(form, nav) { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; }
+main > fieldset h2 { margin: 0 0 16px; }
+:where(.inbound, .pickup, .returns) h2 { margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); }
+.inbound .work fieldset, .pickup form > fieldset {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:where(.inbound, .pickup) .wide { grid-column: 1/-1; }
+:where(.inbound, .pickup, .returns) label { min-width: 0; }
+:where(.inbound, .pickup, .returns) label :is(input:not([type=checkbox], [type=file]), select) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+:where(.inbound, .pickup) .file-button {
+  display: block;
+  padding: 10px;
+  margin-top: 6px;
+  text-align: center;
+  color: var(--accent-ink);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-input);
+  border-radius: 7px;
+  cursor: pointer;
+}
+:where(.inbound, .pickup) .file-input { position: absolute; clip-path: inset(50%); height: 1px; max-width: 1px; }
+:where(.inbound, .pickup) label:focus-within .file-button { outline: 2px solid var(--accent); }
+:where(.inbound, .pickup) .scroll { margin-top: 14px; }
+:where(.inbound, .pickup) dialog { max-width: min(90vw, 680px); }
+:where(.inbound, .pickup) dialog img { width: 100%; display: block; margin-bottom: 12px; }
+@media (max-width: 1060px) {
+  :where(.inbound, .pickup, .returns) .work { grid-template-columns: minmax(0, 1fr); }
+  .overview { grid-template-columns: repeat(var(--metrics, 3), 1fr); padding: 18px; row-gap: 16px; }
+  .overview > div:first-child { grid-column: 1/-1; }
+  .overview > div:nth-child(2) { border-left: 0; padding-left: 0; }
+}

@@ -193,18 +193,19 @@ onMounted(loadChoices)
 </template>
 
 <style scoped>
-fieldset { border:0; padding:0; min-width:0 }
-form { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0 }
-input,select,textarea,button { font:inherit; border:1px solid #cddcd9; padding:9px; border-radius:6px }
-textarea { width:100%; min-height:68px }
-button { background:#155e52; color:white; border:0; cursor:pointer }
-button:disabled { opacity:.45; cursor:default }
-.light { background:#eaf6f2; color:#155e52 }
-.picker { display:flex; flex-direction:column; gap:8px; margin:12px 0 }
-.parcel { background:#f6faf9; border:1px solid #dfe9e6; border-radius:8px; padding:12px 16px; margin:12px 0 }
-.parcel p { margin:6px 0 }
-.receipt { background:#eaf6f2; border-radius:8px; padding:12px 16px; margin:12px 0 }
-.receipt h3 { font-size:16px; margin:0 0 8px }
-.receipt p { margin:6px 0 }
-[role=alert] { color:#ac3929; background:#fff2ea; padding:12px }
+.supplement { container-type: inline-size; }
+fieldset, form { display: grid; gap: 16px; margin: 0; }
+form:first-of-type { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+form:last-of-type { padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+label { min-width: 0; }
+input, select, textarea { display: block; width: 100%; margin-top: 6px; }
+textarea { min-height: 80px; resize: vertical; }
+.parcel, .receipt { border-radius: 8px; padding: 12px 16px; overflow-wrap: anywhere; }
+.parcel { background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
+.receipt { background: var(--success-bg); color: var(--success-ink); }
+.receipt h3 { margin: 0 0 8px; }
+.parcel p, .receipt p { margin: 6px 0; }
+@container (max-width: 460px) {
+  form:first-of-type { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
