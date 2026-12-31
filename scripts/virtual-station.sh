@@ -210,7 +210,12 @@ FROM (VALUES
 ) AS v(carrier_name, apply_condition, billing_rule)
 WHERE NOT EXISTS (
   SELECT 1 FROM tariff_standard t
-  WHERE t.carrier_name = v.carrier_name AND t.apply_condition = v.apply_condition AND t.is_enabled
+  WHERE t.carrier_name = v.carrier_name
+    AND t.is_enabled
+    AND (
+      (pg_input_is_valid(t.apply_condition, 'jsonb') AND t.apply_condition::jsonb = v.apply_condition::jsonb)
+      OR t.apply_condition = v.apply_condition
+    )
 );
 
 -- 4. 清理旧的虚拟业务记录后重建，保证时间基准始终贴合当前时刻
@@ -359,23 +364,31 @@ INSERT INTO refusal_request(parcel_id, requested_time, request_source, oper_id) 
 -- 9. 寄件订单（5 笔，覆盖 待到站 / 待支付 / 待揽收 / 已揽收 / 已取消）
 WITH sf AS (
   SELECT tariff_id FROM tariff_standard
-  WHERE carrier_name = '顺丰速运' AND apply_condition = '{"region":"浙江省","itemType":"全部"}' AND is_enabled
-  LIMIT 1
+  WHERE carrier_name = '顺丰速运' AND is_enabled
+    AND ((pg_input_is_valid(apply_condition, 'jsonb') AND apply_condition::jsonb = '{"region":"浙江省","itemType":"全部"}'::jsonb)
+         OR apply_condition = '{"region":"浙江省","itemType":"全部"}')
+  ORDER BY tariff_id LIMIT 1
 ),
 zt AS (
   SELECT tariff_id FROM tariff_standard
-  WHERE carrier_name = '中通快递' AND apply_condition = '{"region":"浙江省","itemType":"全部"}' AND is_enabled
-  LIMIT 1
+  WHERE carrier_name = '中通快递' AND is_enabled
+    AND ((pg_input_is_valid(apply_condition, 'jsonb') AND apply_condition::jsonb = '{"region":"浙江省","itemType":"全部"}'::jsonb)
+         OR apply_condition = '{"region":"浙江省","itemType":"全部"}')
+  ORDER BY tariff_id LIMIT 1
 ),
 jd AS (
   SELECT tariff_id FROM tariff_standard
-  WHERE carrier_name = '京东物流' AND apply_condition = '{"region":"全部","itemType":"全部"}' AND is_enabled
-  LIMIT 1
+  WHERE carrier_name = '京东物流' AND is_enabled
+    AND ((pg_input_is_valid(apply_condition, 'jsonb') AND apply_condition::jsonb = '{"region":"全部","itemType":"全部"}'::jsonb)
+         OR apply_condition = '{"region":"全部","itemType":"全部"}')
+  ORDER BY tariff_id LIMIT 1
 ),
 ems AS (
   SELECT tariff_id FROM tariff_standard
-  WHERE carrier_name = 'EMS' AND apply_condition = '{"region":"全部","itemType":"文件"}' AND is_enabled
-  LIMIT 1
+  WHERE carrier_name = 'EMS' AND is_enabled
+    AND ((pg_input_is_valid(apply_condition, 'jsonb') AND apply_condition::jsonb = '{"region":"全部","itemType":"文件"}'::jsonb)
+         OR apply_condition = '{"region":"全部","itemType":"文件"}')
+  ORDER BY tariff_id LIMIT 1
 )
 INSERT INTO send_order(
   order_id, sender_id, carrier_name, tariff_id, item_type,
