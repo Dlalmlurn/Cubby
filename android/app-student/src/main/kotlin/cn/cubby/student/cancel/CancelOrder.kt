@@ -1,21 +1,28 @@
 package cn.cubby.student.cancel
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import cn.cubby.core.network.ApiFailure
 import cn.cubby.core.network.CubbyNetwork
+import cn.cubby.core.ui.*
 import cn.cubby.generated.apis.HApi
 import cn.cubby.generated.models.SendCancel
 import cn.cubby.generated.models.SendOrder
+import cn.cubby.student.sendorder.progress
 import kotlinx.coroutines.launch
 
 internal fun cancelReasonText(reason: Int?): String = when (reason) {
@@ -44,6 +51,9 @@ internal fun CancelOrderSection(
     network: CubbyNetwork,
     order: SendOrder,
     logout: () -> Unit,
+    enabled: Boolean,
+    pay: (String) -> Unit,
+    tracking: (String) -> Unit,
     onUpdated: (SendOrder) -> Unit,
 ) {
     var confirming by remember(order.orderId) { mutableStateOf(false) }
@@ -80,28 +90,38 @@ internal fun CancelOrderSection(
         }
     }
 
-    Text(cancelGuidance(order), style = MaterialTheme.typography.bodyMedium,
-        color = if (order.orderStatus.value == 0) MaterialTheme.colorScheme.onSurfaceVariant
-        else MaterialTheme.colorScheme.primary)
-    if (order.orderStatus.value == 0) {
-        OutlinedButton(enabled = !busy, onClick = { confirming = true }) { Text("取消订单") }
+    val status = order.orderStatus.value
+    Caption(cancelGuidance(order), Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+    if (busy) Caption("正在取消订单…", Modifier.padding(horizontal = 20.dp))
+    if (message.isNotEmpty()) Caption(message, Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        if (failed) Tone.Rose.text else DeepCoral)
+    if (status == 0 || status == 2) Footer {
+        if (status == 0) {
+            Action("取消订单", Modifier.weight(1f), enabled && !busy, Paper) { confirming = true }
+        }
+        order.progress().paymentOrderId?.let { id ->
+            Action("去支付", Modifier.weight(1f), enabled && !busy) { pay(id) }
+        }
+        if (status == 2) Action("查看物流", Modifier.weight(1f), enabled) { tracking(order.orderId) }
     }
-    if (busy) Text("正在取消订单…", style = MaterialTheme.typography.bodySmall)
-    if (message.isNotEmpty()) {
-        Text(message, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodyMedium)
-    }
-    if (confirming) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirming = false },
-            title = { Text("确认取消订单") },
-            text = { Text("取消后订单将置为已取消，未付款物品请及时退还。") },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = { submit() }) { Text("确认取消") }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { confirming = false }) { Text("暂不取消") }
-            },
-        )
+    if (confirming && status == 0) {
+        Dialog(onDismissRequest = { if (!busy) confirming = false }) {
+            Panel(radius = 26.dp, padding = 22.dp) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(54.dp).background(SoftCoral, CircleShape), contentAlignment = Alignment.Center) {
+                        Glyph(Mark.Alert, DeepCoral, 28.dp)
+                    }
+                    Heading("确认取消订单？")
+                    Caption(order.carrierName.value + " · " + order.sendCode)
+                    Text("取消后寄件码将失效。若已交付物品，请联系柜台工作人员取回。", color = Secondary, fontSize = 14.sp,
+                        textAlign = TextAlign.Center, lineHeight = 22.sp)
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Action("暂不取消", Modifier.weight(1f), !busy, Paper) { confirming = false }
+                        Action("确认取消", Modifier.weight(1f), enabled && !busy) { submit() }
+                    }
+                }
+            }
+        }
     }
 }

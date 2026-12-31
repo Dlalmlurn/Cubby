@@ -1,18 +1,29 @@
 package cn.cubby.student.exception
 
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cn.cubby.core.network.ApiFailure
 import cn.cubby.core.network.CubbyNetwork
+import cn.cubby.core.ui.*
 import cn.cubby.generated.apis.FApi
 import cn.cubby.generated.models.*
 import java.io.ByteArrayOutputStream
@@ -23,7 +34,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 @Composable
-internal fun FeedbackScreen(net: CubbyNetwork, logout: () -> Unit) {
+internal fun FeedbackScreen(net: CubbyNetwork, parcelId: String?, logout: () -> Unit, back: () -> Unit) {
     val api = remember(net) { net.retrofit.create(FApi::class.java) }
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
@@ -44,6 +55,15 @@ internal fun FeedbackScreen(net: CubbyNetwork, logout: () -> Unit) {
     }
     fun fail(e: ApiFailure) {
         if (!net.hasSession()) logout() else message = e.message.orEmpty()
+    }
+    var opening by remember { mutableStateOf(parcelId != null) }
+    LaunchedEffect(parcelId) {
+        if (parcelId != null) {
+            try {
+                selected = net.request { net.accounts.meParcelsParcelIdGet(parcelId) }
+            } catch (e: ApiFailure) { fail(e) }
+            finally { opening = false }
+        }
     }
     LaunchedEffect(tab, page) {
         history = emptyList()
@@ -111,73 +131,130 @@ internal fun FeedbackScreen(net: CubbyNetwork, logout: () -> Unit) {
             finally { submitting = false }
         }
     }
-    Text("异常反馈", style = MaterialTheme.typography.headlineSmall)
-    if (message.isNotEmpty()) Text(message, Modifier.padding(vertical = 8.dp))
-    val current = selected
-    if (current != null) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Text(current.carrierName.orEmpty() + "　" + current.waybillNo.orEmpty())
-                Text(current.pickupCode ?: current.parcelId)
-                Row {
-                    listOf(0 to "丢失", 1 to "错拿", 2 to "破损", 4 to "其他").forEach { (id, label) ->
-                        TextButton({ type = id }, enabled = !submitting && type != id) {
-                            Text(if (type == id) "✓$label" else label)
+    Column(Modifier.fillMaxSize()) {
+        PageHeader("异常反馈", back)
+        if (message.isNotEmpty()) Caption(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), DeepCoral)
+        val current = selected
+        fun clearSelection() {
+            selected = null
+            text = ""
+            photo = null
+            evidence = null
+            message = ""
+        }
+        if (opening) {
+            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            return@Column
+        }
+        if (current != null) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                item {
+                    Caption("包裹", Modifier.padding(start = 4.dp, bottom = 9.dp))
+                    ParcelChoice(current) { if (!submitting) clearSelection() }
+                    Label("问题类型")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "丢失", 1 to "错拿", 2 to "破损", 4 to "其他").forEach { (id, label) ->
+                            Choice(label, type == id, !submitting) { type = id }
+                        }
+                    }
+                    Label("描述")
+                    Panel(padding = 0.dp) {
+                        OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), enabled = !submitting,
+                            minLines = 4, placeholder = { Caption("请描述遇到的问题（1 至 200 字）", color = Hint) },
+                            shape = RoundedCornerShape(18.dp), colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = Color.Transparent, focusedBorderColor = SoftCoral))
+                        val count = text.trim().let { it.codePointCount(0, it.length) }
+                        Caption("$count/200", Modifier.align(Alignment.End).padding(end = 14.dp, bottom = 12.dp),
+                            if (count > 200) Tone.Rose.text else Hint)
+                    }
+                    Label("照片（选填）")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+                            .clickable(enabled = !submitting) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
+                            val uri = photo
+                            if (uri == null) Glyph(Mark.Plus, Hint, 28.dp)
+                            else {
+                                val image by produceState<android.graphics.Bitmap?>(null, uri) {
+                                    value = withContext(Dispatchers.IO) {
+                                        try {
+                                            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                                            options.inJustDecodeBounds = false
+                                            options.inSampleSize = (maxOf(options.outHeight, options.outWidth) / 400).coerceAtLeast(1)
+                                            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                                        } catch (_: IOException) { null }
+                                        catch (_: SecurityException) { null }
+                                    }
+                                }
+                                image?.let { Image(it.asImageBitmap(), "照片预览", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                                    ?: Caption("已选照片")
+                            }
+                        }
+                        Column(Modifier.padding(start = 12.dp)) {
+                            TextButton({ picker.launch("image/*") }, enabled = !submitting) {
+                                Text(if (photo == null) "添加照片" else "重新选择")
+                            }
+                            if (photo != null) TextButton({ photo = null; evidence = null }, enabled = !submitting) { Text("移除照片") }
+                            else Caption("JPEG / PNG，10 MB 以内")
                         }
                     }
                 }
-                OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), enabled = !submitting,
-                    minLines = 4, label = { Text("问题描述（1 至 200 字）") })
-                TextButton({ picker.launch("image/*") }, enabled = !submitting) {
-                    Text(if (photo == null) "添加照片（选填）" else "已选照片 · 重新选择")
-                }
-                if (photo != null) TextButton({ photo = null; evidence = null }, enabled = !submitting) { Text("移除照片") }
-                Row {
-                    Button({ submit(current) }, enabled = !submitting) { Text(if (submitting) "正在提交" else "提交反馈") }
-                    TextButton({ selected = null; text = ""; photo = null; evidence = null; message = "" },
-                        enabled = !submitting) { Text("取消") }
-                }
+            }
+            Footer {
+                Action("取消", enabled = !submitting, color = Paper) { clearSelection() }
+                Action(if (submitting) "正在提交" else "提交反馈", Modifier.weight(1f), !submitting) { submit(current) }
+            }
+            return@Column
+        }
+        FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("READY" to "待取", "OUT" to "已出库", "RETURNED" to "退回", "MINE" to "我的反馈").forEach { (id,label) ->
+                Choice(label, tab == id) { tab = id; page = 1; message = "" }
             }
         }
-        return
-    }
-    Row {
-        listOf("READY" to "待取", "OUT" to "已出库", "RETURNED" to "退回", "MINE" to "我的反馈").forEach { (id,label) ->
-            TextButton({ tab = id; page = 1; message = "" }, enabled = tab != id) { Text(label) }
-        }
-    }
-    LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (total == 0) item { Text("暂无记录") }
-        items(parcels) { p ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(p.carrierName.orEmpty() + "　" + p.waybillNo.orEmpty())
-                    Text(p.pickupCode ?: p.parcelId)
-                    TextButton({ selected = p; message = ""; type = 0 }) { Text("反馈问题") }
-                }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (total == 0) item { Caption("暂无记录") }
+            items(parcels) { p ->
+                ParcelChoice(p) { selected = p; message = ""; type = 0 }
             }
-        }
-        items(history) { record ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    val state = when (record.pending.value) {
-                        "CLASSIFY" -> "待分类"
-                        "REVIEW" -> "待复核"
-                        else -> listOf("待调查", "处理中", "已找回", "已结案").getOrNull(record.exceptionStatus ?: -1).orEmpty()
+            items(history) { record ->
+                Panel(padding = 4.dp) {
+                    Column(Modifier.padding(12.dp)) {
+                        val state = when (record.pending.value) {
+                            "CLASSIFY" -> "待分类"
+                            "REVIEW" -> "待复核"
+                            else -> listOf("待调查", "处理中", "已找回", "已结案").getOrNull(record.exceptionStatus ?: -1).orEmpty()
+                        }
+                        Text(state + " · " + record.eventTime.take(16).replace('T', ' '))
+                        Text(record.parcelId)
+                        Text(record.text)
+                        if (record.evidenceRefs.isNotEmpty()) Text("已附照片 ${record.evidenceRefs.size} 张")
+                        record.publicConclusion?.let { Text("处理结论　$it") }
                     }
-                    Text(state + " · " + record.eventTime.take(16).replace('T', ' '))
-                    Text(record.parcelId)
-                    Text(record.text)
-                    if (record.evidenceRefs.isNotEmpty()) Text("已附照片 ${record.evidenceRefs.size} 张")
-                    record.publicConclusion?.let { Text("处理结论　$it") }
+                }
+            }
+            if (total > 10) item {
+                Row {
+                    TextButton({ page-- }, enabled = page > 1) { Text("上一页") }
+                    TextButton({ page++ }, enabled = page * 10 < total) { Text("下一页") }
                 }
             }
         }
-        item {
-            Row {
-                TextButton({ page-- }, enabled = page > 1) { Text("上一页") }
-                TextButton({ page++ }, enabled = page * 10 < total) { Text("下一页") }
+    }
+}
+
+@Composable
+private fun ParcelChoice(parcel: MyParcel, select: () -> Unit) {
+    Panel(onClick = select) {
+        Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CarrierLogo(parcel.carrierName.orEmpty(), small = true)
+            Column(Modifier.weight(1f)) {
+                cn.cubby.student.PickupNumber(parcel.pickupCode ?: parcel.parcelId, 20)
+                Caption(parcel.carrierName.orEmpty() + " · " + parcel.waybillNo.orEmpty())
             }
+            Glyph(Mark.Down, Hint, 18.dp)
         }
     }
 }

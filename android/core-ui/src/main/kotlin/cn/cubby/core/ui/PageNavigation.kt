@@ -1,10 +1,15 @@
 package cn.cubby.core.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -17,6 +22,19 @@ fun PageNavigation(
     appTitle: String, pages: List<Page>, kiosk: Boolean = false,
     content: Map<String, @Composable () -> Unit> = emptyMap(),
 ) {
+    val view = LocalView.current
+    val window = remember(view) {
+        generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>().firstOrNull()?.window
+    }
+    val light = MaterialTheme.colorScheme.background.luminance() > .5f
+    SideEffect {
+        if (window != null) {
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = light
+            bars.isAppearanceLightNavigationBars = light
+        }
+    }
     val nav = rememberNavController()
     Scaffold { insets ->
         NavHost(nav, pages.first().route, Modifier.padding(insets)) {
