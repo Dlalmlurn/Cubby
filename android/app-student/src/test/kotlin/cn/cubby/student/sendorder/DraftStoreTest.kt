@@ -52,7 +52,7 @@ class DraftStoreTest {
     }
 
     @Test
-    fun failedSaveKeepsOldDraftAndInput() {
+    fun `TC-D03-02 failed save keeps old draft and input`() {
         val dir = tempDir()
         val normal = DraftStore(dir)
         val old = SendDraft(itemType = "文件", senderName = "甲")
