@@ -206,9 +206,21 @@ login_session() {
 stage_pickups() {
   psql_exec -qAt <<'SQL'
 BEGIN;
-UPDATE parcel SET parcel_status = 0
-WHERE parcel_id IN ('virt_p08','virt_p09') AND parcel_status = 2
-RETURNING 'restore:' || parcel_id;
+WITH old AS (
+  SELECT parcel_id, parcel_status, shelved_time
+  FROM parcel
+  WHERE parcel_id IN ('virt_p08','virt_p09')
+    AND (parcel_status <> 0 OR shelved_time IS NULL)
+), upd AS (
+  UPDATE parcel p
+  SET parcel_status = 0,
+      shelved_time = COALESCE(p.shelved_time, LOCALTIMESTAMP(0))
+  FROM old o
+  WHERE p.parcel_id = o.parcel_id
+  RETURNING 'restore:' || o.parcel_id || ':' || o.parcel_status || ':' ||
+            CASE WHEN o.shelved_time IS NULL THEN 'null' ELSE 'keep' END AS tag
+)
+SELECT tag FROM upd;
 INSERT INTO parcel(parcel_id, carrier_name, waybill_no, recipient_mobile, shelf_no, layer_no,
                    packaging_status, inbound_time, pickup_suffix, keep_hours, expire_time, remind_time,
                    shelved_time, inbound_oper_id)
@@ -266,7 +278,12 @@ finish_photos() {
   psql_exec -q -v sessions="$sessions" -v staged="$1" <<'SQL'
 BEGIN;
 DELETE FROM auth_session WHERE session_id::text = ANY(string_to_array(:'sessions', E'\n'));
-UPDATE parcel SET parcel_status=2 WHERE 'restore:' || parcel_id = ANY(string_to_array(:'staged', E'\n'));
+UPDATE parcel p
+SET parcel_status = split_part(t.entry, ':', 3)::int,
+    shelved_time = CASE WHEN split_part(t.entry, ':', 4) = 'null' THEN NULL ELSE p.shelved_time END
+FROM unnest(string_to_array(:'staged', E'\n')) AS t(entry)
+WHERE split_part(t.entry, ':', 1) = 'restore'
+  AND p.parcel_id = split_part(t.entry, ':', 2);
 DELETE FROM parcel WHERE 'remove:' || parcel_id = ANY(string_to_array(:'staged', E'\n'));
 COMMIT;
 SQL
@@ -689,9 +706,10 @@ case "$MODE" in
     login_station
     old_refs="$(previous_pickups)"
     seed_shelves
-    staged="$(stage_pickups)"
-    photo08="$(upload_pickup virt_p08 "${device_token:-$operator_token}")"
-    photo09="$(upload_pickup virt_p09 "${operator_token:-$device_token}")"
+    staged="$(stage_pickups)" || exit 1
+    photo08="$(upload_pickup virt_p08 "${device_token:-$operator_token}")" || exit 1
+    photo09="$(upload_pickup virt_p09 "${operator_token:-$device_token}")" || exit 1
+    [[ -n "$photo08" && -n "$photo09" ]] || exit 1
     station_photos seed
     seed_virtual_station
     trap - EXIT
