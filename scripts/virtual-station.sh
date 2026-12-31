@@ -21,13 +21,16 @@ usage() {
 默认行为（无参数）:
   自动确认 Docker 服务就绪，生成 20 个库位、6 条资费、2 名工作人员、4 名模拟学生、
   17 件覆盖各状态的模拟包裹、5 笔寄件订单、异常记录、拒收申请、占位照片与通知消息。
+  初始化和清理需要 jq 和三个可写照片卷（#82）。请在环境变量或 deploy/.env 配置
+  CUBBY_DEV_OPER_PASSWORD 或 CUBBY_DEV_DEVICE_SECRET，用于在本机 8080 上传出库照片。
   所有模拟业务数据使用 virt_ / VIRT / JS9900 前缀，重复运行幂等，不影响手工数据。
 
 选项:
   --up                 先执行 docker compose up -d 并等待后端健康检查就绪
   --shelves-only       仅初始化货架库位（默认 01-05 号架各 1-4 层），不灌业务数据
   --export-csv [路径]  导出符合 G03 批量导入格式的 CSV（默认 ./shelves-demo.csv）
-  --clean              仅清理虚拟驿站模拟数据并重算库位存量，保留手工数据
+  --verify             用 OP01 回读 5 张虚拟照片并核对顺丰浙江文件试算
+  --clean              清除虚拟业务记录、学生和占位图，保留库位、资费和工作人员
   --shelves "01 02"    自定义货架号列表（空格分隔，默认 "01 02 03 04 05"）
   --layers N           自定义每个货架层数（正整数，默认 4）
   -h, --help           显示此帮助
@@ -54,16 +57,16 @@ while [[ $# -gt 0 ]]; do
         shift
       fi
       ;;
-    --clean)
-      MODE="clean"
+    --clean|--verify)
+      MODE="${1#--}"
       shift
       ;;
-    --shelves)
-      SHELVES="$2"
-      shift 2
-      ;;
-    --layers)
-      LAYERS="$2"
+    --shelves|--layers)
+      if [[ -z "${2:-}" || "$2" == -* ]]; then
+        echo "$1 缺少参数" >&2
+        exit 2
+      fi
+      if [[ "$1" == --shelves ]]; then SHELVES="$2"; else LAYERS="$2"; fi
       shift 2
       ;;
     -h|--help)
@@ -83,10 +86,16 @@ if ! [[ "$LAYERS" =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 
+read -r -a shelf_list <<< "$SHELVES"
+if (( ${#shelf_list[@]} == 0 )); then
+  echo "货架号不能为空" >&2
+  exit 2
+fi
+
 if [[ "$MODE" == "csv" ]]; then
   {
     printf '货架号,层号\n'
-    for shelf in $SHELVES; do
+    for shelf in "${shelf_list[@]}"; do
       for ((layer = 1; layer <= LAYERS; layer++)); do
         printf '%s,%d\n' "$shelf" "$layer"
       done
@@ -114,7 +123,7 @@ ensure_services() {
 
   echo "等待后端健康检查就绪 ($HEALTH_URL)..."
   for _ in $(seq 1 40); do
-    if curl --noproxy '*' -fsS "$HEALTH_URL" >/dev/null 2>&1; then
+    if curl --noproxy '*' -fsS --max-time 3 "$HEALTH_URL" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -126,7 +135,7 @@ ensure_services() {
 seed_shelves() {
   local sql="INSERT INTO shelf_location(shelf_no, layer_no) VALUES "
   local first=1
-  for shelf in $SHELVES; do
+  for shelf in "${shelf_list[@]}"; do
     for ((layer = 1; layer <= LAYERS; layer++)); do
       if [[ $first -eq 0 ]]; then sql+=","; fi
       sql+="('${shelf//\'/\'\'}',${layer})"
@@ -137,33 +146,148 @@ seed_shelves() {
   psql_exec -q -c "$sql"
 }
 
-seed_photos() {
-  # 64x64 暖橙色纯色有效 PNG（供入库破损件与出库照片预览使用，满足 Java ImageIO 校验）
-  local png_b64="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAWklEQVR42u3PQQ0AAAjDMO5fNCCx4K1B05m6Z9o1sVgsFovFYrFYLBaLxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwW2x828gJ3sW+PpwAAAABJRU5ErkJggg=="
-  compose exec -T server sh -eu -c '
-    dir="${CUBBY_PHOTO_DIRECTORY:-/app/photos}"
-    mkdir -p "$dir"
-    for n in 1 2 3 4; do
-      target="$dir/11111111-1111-4111-8111-00000000000${n}.png"
-      printf "%s" "$1" | base64 -d > "$target"
+# TC-A01-04 / TC-A03-01 (#85)：64×64 RGB，橙底深色边框，三类照片共用相同字节。
+PNG_B64="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAXElEQVR42u3aMQ0AIAwAwWpAExaqkQWPIIIuDZe8gds/1hytCwCAQsDZ2SIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgDeAcxfgQ8AF+3Y2ZXAQ4kIAAAAASUVORK5CYII="
+API_URL="http://127.0.0.1:8080/api"
+operator_token=""
+device_token=""
+staged=""
+photo08=""
+photo09=""
+
+# TC-F02-01 (#86)：保留学生反馈的归属。Evidence.folder 使用无填充的 Base64URL。
+station_photos() {
+  compose exec -T server sh -eu -s -- "$1" "$PNG_B64" <<'SH'
+    inbound="${CUBBY_PHOTO_DIRECTORY:-/app/photos}"
+    feedback="${CUBBY_EXCEPTION_PHOTO_DIRECTORY:-/app/feedback-photos}"
+    encode() { printf "%s" "$1" | base64 | tr "+/" "-_" | tr -d "=\n"; }
+    folder="$feedback/$(encode virt_p14)/user-$(encode virt_u4)"
+    prefix="11111111-1111-4111-8111-00000000000"
+    if [ "$1" = seed ]; then
+      mkdir -p "$inbound" "$folder"
+      printf "%s" "$2" | base64 -d > "$inbound/${prefix}1.png"
+      cp "$inbound/${prefix}1.png" "$inbound/${prefix}2.png"
+      cp "$inbound/${prefix}1.png" "$folder/${prefix}5.png"
+    else
+      rm -f "$inbound/${prefix}1.png" "$inbound/${prefix}2.png" "$folder/${prefix}5.png"
+    fi
+    # 旧版将两张出库图误写到了入库卷。
+    rm -f "$inbound/${prefix}3.png" "$inbound/${prefix}4.png"
+SH
+}
+
+# 凭据优先取当前环境，其次取 Compose 已注入 server 的开发配置。口令和令牌不放在 curl 参数里。
+login_station() {
+  local password secret
+  password="${CUBBY_DEV_OPER_PASSWORD:-$(compose exec -T server printenv CUBBY_DEV_OPER_PASSWORD || true)}"
+  if [[ -n "$password" ]]; then
+    operator_token="$(printf %s "$password" | jq -Rs '{operId:"OP01", workstationId:"virt_station_seed", credential:.}' |
+      login_session operator)" || echo "OP01 上岗失败，请检查 CUBBY_DEV_OPER_PASSWORD。" >&2
+  fi
+  if [[ "$MODE" == verify ]]; then return 0; fi
+  secret="${CUBBY_DEV_DEVICE_SECRET:-$(compose exec -T server printenv CUBBY_DEV_DEVICE_SECRET || true)}"
+  if [[ -n "$secret" ]]; then
+    device_token="$(printf %s "$secret" | jq -Rs '{deviceId:"KIOSK-01", credential:.}' |
+      login_session device)" || echo "KIOSK-01 登录失败，请检查 CUBBY_DEV_DEVICE_SECRET。" >&2
+  fi
+  if [[ -z "$operator_token" && -z "$device_token" ]]; then
+    echo "出库照片需要有效的 CUBBY_DEV_OPER_PASSWORD 或 CUBBY_DEV_DEVICE_SECRET，请核对环境变量或 deploy/.env。" >&2
+    return 1
+  fi
+}
+
+login_session() {
+  curl --noproxy '*' -fsS --max-time 15 -H 'Content-Type: application/json' \
+    --data-binary @- "$API_URL/$1-sessions" | jq -er '.accessToken | select(type=="string" and length>0)'
+}
+
+# TC-B02-04 (#86)：storePhoto 只接受已上架的待取件。单独提交这两件供 HTTP 请求读取，
+# 保留原出库记录直到整批数据重建成功，失败时按 RETURNING 结果撤销临时变更。
+stage_pickups() {
+  psql_exec -qAt <<'SQL'
+BEGIN;
+UPDATE parcel SET parcel_status = 0
+WHERE parcel_id IN ('virt_p08','virt_p09') AND parcel_status = 2
+RETURNING 'restore:' || parcel_id;
+INSERT INTO parcel(parcel_id, carrier_name, waybill_no, recipient_mobile, shelf_no, layer_no,
+                   packaging_status, inbound_time, pickup_suffix, keep_hours, expire_time, remind_time,
+                   shelved_time, inbound_oper_id)
+SELECT id, carrier, bill, mobile, shelf, 3, 0, LOCALTIMESTAMP(0), suffix, 72,
+       LOCALTIMESTAMP(0) + INTERVAL '72 hours', LOCALTIMESTAMP(0) + INTERVAL '24 hours',
+       LOCALTIMESTAMP(0), 'OP01'
+FROM (VALUES
+  ('virt_p08','顺丰速运','VIRTSF0008','13800001001','01','0008'),
+  ('virt_p09','中通快递','VIRTZT0009','13800001003','02','0009')
+) AS v(id, carrier, bill, mobile, shelf, suffix)
+ON CONFLICT (parcel_id) DO NOTHING
+RETURNING 'remove:' || parcel_id;
+COMMIT;
+SQL
+}
+
+upload_pickup() {
+  printf %s "$PNG_B64" | base64 -d |
+    curl --noproxy '*' -fsS --max-time 20 -H @<(printf 'Authorization: Bearer %s\n' "$2") \
+      -F 'photo=@-;filename=station.png;type=image/png' "$API_URL/parcels/$1/pickup-photo" |
+    jq -er 'select(type=="string" and length<=500 and test("^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]{22}$"))' || {
+      echo "包裹 $1 上传出库照片失败，请检查服务端照片卷和包裹状态。" >&2
+      return 1
+    }
+}
+
+previous_pickups() {
+  psql_exec -qAt -c "SELECT photo_ref FROM pickup_record WHERE parcel_id IN ('virt_p08','virt_p09') AND photo_ref IS NOT NULL"
+}
+
+# 只清除这两件引用的、字节与脚本占位图一致的随机文件。跳过旧版裸文件名。
+remove_pickup_photos() {
+  local names
+  names="$(printf '%s\n' "$@" | jq -Rr '
+    select(test("^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]{22}$")) |
+    split(".")[0] | gsub("-";"+") | gsub("_";"/") | @base64d | split("|") |
+    select(.[1]=="virt_p08" or .[1]=="virt_p09") | .[0] | select(test("^[a-f0-9-]{36}[.]png$"))')"
+  [[ -n "$names" ]] || return 0
+  compose exec -T server sh -eu -s -- "$names" "$PNG_B64" <<'SH'
+    dir="${CUBBY_PICKUP_PHOTO_DIRECTORY:-/app/outbound-photos}"
+    printf "%s\n" "$1" | while IFS= read -r name; do
+      if printf "%s" "$2" | base64 -d | cmp -s - "$dir/$name"; then
+        rm -f "$dir/$name"
+      fi
     done
-  ' sh "$png_b64"
+SH
+}
+
+# 第一项是失败后要撤销的暂存行，其余为未被最终记录引用的出库照片。
+finish_photos() {
+  local sessions
+  [[ -n "$operator_token$device_token" ]] || return 0
+  sessions="$(printf '%s\n' "$operator_token" "$device_token" | jq -Rr '
+    select(length>0) | split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | .sid')"
+  psql_exec -q -v sessions="$sessions" -v staged="$1" <<'SQL'
+BEGIN;
+DELETE FROM auth_session WHERE session_id::text = ANY(string_to_array(:'sessions', E'\n'));
+UPDATE parcel SET parcel_status=2 WHERE 'restore:' || parcel_id = ANY(string_to_array(:'staged', E'\n'));
+DELETE FROM parcel WHERE 'remove:' || parcel_id = ANY(string_to_array(:'staged', E'\n'));
+COMMIT;
+SQL
+  if (( $# > 1 )); then remove_pickup_photos "${@:2}"; fi
 }
 
 clean_virtual_data() {
   psql_exec -q <<'SQL'
 BEGIN;
-DELETE FROM notice_message WHERE event_key LIKE 'virt:%';
-DELETE FROM exception_event WHERE parcel_id LIKE 'virt_%';
-DELETE FROM refusal_request WHERE parcel_id LIKE 'virt_%';
-DELETE FROM retention_sms WHERE parcel_id LIKE 'virt_%';
-DELETE FROM pickup_record WHERE parcel_id LIKE 'virt_%';
-DELETE FROM inbound_photo WHERE parcel_id LIKE 'virt_%';
-DELETE FROM send_order WHERE order_id LIKE 'virt_%';
-DELETE FROM parcel WHERE parcel_id LIKE 'virt_%';
-DELETE FROM auth_session WHERE user_id LIKE 'virt_%' OR oper_id = 'OP02';
-DELETE FROM verification_code WHERE original_user_id LIKE 'virt_%';
-DELETE FROM user_account WHERE user_id LIKE 'virt_%';
+DELETE FROM notice_message WHERE event_key LIKE 'virt:%'
+  OR starts_with(parcel_id,'virt_') OR starts_with(order_id,'virt_');
+DELETE FROM exception_event WHERE starts_with(parcel_id,'virt_');
+DELETE FROM refusal_request WHERE starts_with(parcel_id,'virt_');
+DELETE FROM retention_sms WHERE starts_with(parcel_id,'virt_');
+DELETE FROM pickup_record WHERE starts_with(parcel_id,'virt_');
+DELETE FROM inbound_photo WHERE starts_with(parcel_id,'virt_');
+DELETE FROM send_order WHERE starts_with(order_id,'virt_');
+DELETE FROM parcel WHERE starts_with(parcel_id,'virt_');
+DELETE FROM auth_session WHERE starts_with(user_id,'virt_');
+DELETE FROM verification_code WHERE starts_with(original_user_id,'virt_');
+DELETE FROM user_account WHERE starts_with(user_id,'virt_');
 UPDATE shelf_location s
 SET stored_count = (
   SELECT count(*) FROM parcel p
@@ -174,7 +298,7 @@ SQL
 }
 
 seed_virtual_station() {
-  psql_exec -q <<'SQL'
+  psql_exec -q -v photo08="$photo08" -v photo09="$photo09" <<'SQL'
 BEGIN;
 SET TIME ZONE 'Asia/Shanghai';
 
@@ -197,12 +321,24 @@ INSERT INTO user_account(user_id, user_name, mobile) VALUES
 ON CONFLICT (user_id) DO UPDATE
 SET user_name = EXCLUDED.user_name, mobile = EXCLUDED.mobile;
 
--- 3. 常用资费标准（按承运商 + 适用条件去重，避免重复写入）
+-- 3. TC-G02-01 / TC-D01-02 (#87)：仅停用旧脚本的顺丰全国文件固定价，保留历史引用。
+UPDATE tariff_standard SET is_enabled = FALSE
+WHERE is_enabled AND carrier_name = '顺丰速运'
+  AND apply_condition = '{"region":"全部","itemType":"文件"}'
+  AND billing_rule = '{"mode":"FIXED","price":"15.00"}'
+  AND EXISTS (
+    SELECT 1 FROM tariff_standard
+    WHERE is_enabled AND carrier_name = '顺丰速运'
+      AND apply_condition = '{"region":"浙江省","itemType":"全部"}'
+      AND billing_rule = '{"mode":"STEP","firstKg":"1.000","firstPrice":"12.00","stepKg":"1.000","stepPrice":"2.00"}'
+  );
+
+-- G-R9：同一公司地区和物品范围均有交集时，不叠加启用新资费。
 INSERT INTO tariff_standard(carrier_name, apply_condition, billing_rule, is_enabled)
 SELECT v.carrier_name, v.apply_condition, v.billing_rule, TRUE
 FROM (VALUES
   ('顺丰速运', '{"region":"浙江省","itemType":"全部"}', '{"mode":"STEP","firstKg":"1.000","firstPrice":"12.00","stepKg":"1.000","stepPrice":"2.00"}'),
-  ('顺丰速运', '{"region":"全部","itemType":"文件"}',   '{"mode":"FIXED","price":"15.00"}'),
+  ('顺丰速运', '{"region":"江苏省","itemType":"全部"}', '{"mode":"FIXED","price":"15.00"}'),
   ('中通快递', '{"region":"浙江省","itemType":"全部"}', '{"mode":"STEP","firstKg":"1.000","firstPrice":"8.00","stepKg":"1.000","stepPrice":"1.50"}'),
   ('圆通速递', '{"region":"上海市","itemType":"全部"}', '{"mode":"STEP","firstKg":"1.000","firstPrice":"9.00","stepKg":"1.000","stepPrice":"2.00"}'),
   ('京东物流', '{"region":"全部","itemType":"全部"}',   '{"mode":"STEP","firstKg":"1.000","firstPrice":"10.00","stepKg":"1.000","stepPrice":"2.50"}'),
@@ -212,21 +348,24 @@ WHERE NOT EXISTS (
   SELECT 1 FROM tariff_standard t
   WHERE t.carrier_name = v.carrier_name
     AND t.is_enabled
-    AND (
-      (pg_input_is_valid(t.apply_condition, 'jsonb') AND t.apply_condition::jsonb = v.apply_condition::jsonb)
-      OR t.apply_condition = v.apply_condition
-    )
+    AND CASE WHEN pg_input_is_valid(t.apply_condition, 'jsonb') THEN
+      (t.apply_condition::jsonb->>'region' IN ('全部', v.apply_condition::jsonb->>'region')
+       OR v.apply_condition::jsonb->>'region' = '全部')
+      AND (t.apply_condition::jsonb->>'itemType' IN ('全部', v.apply_condition::jsonb->>'itemType')
+       OR v.apply_condition::jsonb->>'itemType' = '全部')
+    END
 );
 
 -- 4. 清理旧的虚拟业务记录后重建，保证时间基准始终贴合当前时刻
-DELETE FROM notice_message WHERE event_key LIKE 'virt:%';
-DELETE FROM exception_event WHERE parcel_id LIKE 'virt_%';
-DELETE FROM refusal_request WHERE parcel_id LIKE 'virt_%';
-DELETE FROM retention_sms WHERE parcel_id LIKE 'virt_%';
-DELETE FROM pickup_record WHERE parcel_id LIKE 'virt_%';
-DELETE FROM inbound_photo WHERE parcel_id LIKE 'virt_%';
-DELETE FROM send_order WHERE order_id LIKE 'virt_%';
-DELETE FROM parcel WHERE parcel_id LIKE 'virt_%';
+DELETE FROM notice_message WHERE event_key LIKE 'virt:%'
+  OR starts_with(parcel_id,'virt_') OR starts_with(order_id,'virt_');
+DELETE FROM exception_event WHERE starts_with(parcel_id,'virt_');
+DELETE FROM refusal_request WHERE starts_with(parcel_id,'virt_');
+DELETE FROM retention_sms WHERE starts_with(parcel_id,'virt_');
+DELETE FROM pickup_record WHERE starts_with(parcel_id,'virt_');
+DELETE FROM inbound_photo WHERE starts_with(parcel_id,'virt_');
+DELETE FROM send_order WHERE starts_with(order_id,'virt_');
+DELETE FROM parcel WHERE starts_with(parcel_id,'virt_');
 
 -- 5. 包裹（17 件，覆盖 A 待上架 / A 在架 / B 已出库 / C 滞留超期 / F 异常 / I 拒收退回）
 WITH t AS (SELECT LOCALTIMESTAMP(0) AS now_ts)
@@ -325,9 +464,9 @@ INSERT INTO inbound_photo(parcel_id, photo_ref, photo_time) VALUES
 
 -- 7. 出库记录（今日 3 笔）
 INSERT INTO pickup_record(parcel_id, picker_id, pickup_method, photo_ref, picker_relation, register_time, oper_id) VALUES
-  ('virt_p08', 'virt_u1', 0, '11111111-1111-4111-8111-000000000003.png', 0, LOCALTIMESTAMP(0) - INTERVAL '90 minutes', NULL),
-  ('virt_p09', 'virt_u2', 1, '11111111-1111-4111-8111-000000000004.png', 1, LOCALTIMESTAMP(0) - INTERVAL '65 minutes', 'OP01'),
-  ('virt_p10', NULL,      3, NULL,                                       NULL, LOCALTIMESTAMP(0) - INTERVAL '40 minutes', 'OP02');
+  ('virt_p08', 'virt_u1', 0, :'photo08', 0, LOCALTIMESTAMP(0) - INTERVAL '90 minutes', NULL),
+  ('virt_p09', 'virt_u2', 1, :'photo09', 1, LOCALTIMESTAMP(0) - INTERVAL '65 minutes', 'OP01'),
+  ('virt_p10', NULL,      3, NULL,       NULL, LOCALTIMESTAMP(0) - INTERVAL '40 minutes', 'OP02');
 
 -- 8. 滞留短信、异常事件与拒收申请
 INSERT INTO retention_sms(parcel_id, first_attempt_time, sent_time) VALUES
@@ -338,7 +477,7 @@ INSERT INTO exception_event(
   last_event_id, previous_type, exception_type, text, evidence_refs, pending, handling, responsible_party
 ) VALUES
   ('virt_p14', LOCALTIMESTAMP(0) - INTERVAL '3 hours', 'USER', 'REPORT', 'virt_u4', NULL,
-   NULL, NULL, 2, '包裹外箱边角压损，希望核对入库照片。', ARRAY['11111111-1111-4111-8111-000000000001.png'], 'NONE', NULL, NULL);
+   NULL, NULL, 2, '包裹外箱边角压损，希望核对入库照片。', ARRAY['11111111-1111-4111-8111-000000000005.png'], 'NONE', NULL, NULL);
 
 WITH first_evt AS (
   INSERT INTO exception_event(
@@ -453,6 +592,47 @@ COMMIT;
 SQL
 }
 
+operator_api() {
+  curl --noproxy '*' -fsS --max-time 10 -H @<(printf 'Authorization: Bearer %s\n' "$operator_token") \
+    "$API_URL/$1" "${@:2}"
+}
+
+# 回归 TC-A01-04 / TC-A03-01 (#85)、TC-B02-04 / TC-F02-01 (#86)、TC-G02-01 / TC-D01-02 (#87)。
+verify_station() {
+  local bill id ref path actual
+  if [[ -z "$operator_token" ]]; then
+    echo "读取照片及试算需要 OP01，请检查 CUBBY_DEV_OPER_PASSWORD。" >&2
+    return 1
+  fi
+  for bill in VIRTJD0002 VIRTYD0005 VIRTSF0008 VIRTZT0009 VIRTSF0014; do
+    id="virt_p${bill: -2}"
+    path="exceptions/photos"
+    case "$id" in
+      virt_p02|virt_p05)
+        path="inbound-photos"
+        ref="$(operator_api "parcels?waybillKeyword=$bill" |
+          jq -er --arg id "$id" '.items[] | select(.parcelId==$id) | .photoRefs[0]')"
+        ;;
+      virt_p08|virt_p09)
+        ref="$(operator_api "parcels/$id/pickup" | jq -er '.photoRef')"
+        ;;
+      virt_p14)
+        ref="$(operator_api "parcels/$id/exceptions" |
+          jq -er '.events[] | select(.userId=="virt_u4" and .action=="REPORT") | .evidenceRefs[0]')"
+        ;;
+    esac
+    actual="$(operator_api "parcels/$id/$path/$ref" | base64 | tr -d '\n')"
+    if [[ "$actual" != "$PNG_B64" ]]; then
+      echo "$bill 照片内容不符。" >&2
+      return 1
+    fi
+  done
+  operator_api send-orders/quote -H 'Content-Type: application/json' \
+    -d '{"carrierName":"顺丰速运","region":"浙江省","itemType":"文件","estimatedWeight":"1.001"}' |
+    jq -e 'select((.tariffId | type)=="number" and .tariffId > 0 and .estimatedFee=="14.00")'
+  echo "5 张虚拟照片及顺丰浙江文件试算通过。"
+}
+
 print_summary() {
   cat <<'EOF'
 
@@ -473,17 +653,31 @@ print_summary() {
   6. 拒收退件管理:           05-3-0016（学生拒收待交接）、05-4-0017（已超期退回）
   7. 货架库位与资费:         01-05 号架各 1-4 层（20 库位）+ 6 条启用资费
 
+  验证照片报价: ./scripts/virtual-station.sh --verify
   清理虚拟数据: ./scripts/virtual-station.sh --clean
   导出导入 CSV: ./scripts/virtual-station.sh --export-csv
 ============================================================
 EOF
 }
 
+if [[ "$MODE" != shelves ]] && ! command -v jq >/dev/null; then
+  echo "处理虚拟照片需要 jq，请先安装 jq。" >&2
+  exit 1
+fi
+
 ensure_services
 
 case "$MODE" in
+  verify)
+    trap 'finish_photos ""' EXIT
+    login_station
+    verify_station
+    ;;
   clean)
+    old_refs="$(previous_pickups)"
     clean_virtual_data
+    remove_pickup_photos "$old_refs"
+    station_photos clean
     echo "已清理虚拟驿站模拟数据并重算库位存量。"
     ;;
   shelves)
@@ -491,9 +685,17 @@ case "$MODE" in
     echo "已初始化货架库位（货架: $SHELVES，每架 $LAYERS 层）。"
     ;;
   seed)
+    trap 'finish_photos "$staged" "$photo08" "$photo09"' EXIT
+    login_station
+    old_refs="$(previous_pickups)"
     seed_shelves
-    seed_photos
+    staged="$(stage_pickups)"
+    photo08="$(upload_pickup virt_p08 "${device_token:-$operator_token}")"
+    photo09="$(upload_pickup virt_p09 "${operator_token:-$device_token}")"
+    station_photos seed
     seed_virtual_station
+    trap - EXIT
+    finish_photos "" "$old_refs"
     print_summary
     ;;
 esac
