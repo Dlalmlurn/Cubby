@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private class AddressLookup(val keyword: String?)
+private class QuoteLookup(val inputs: SendQuoteRequest)
 
 private val ITEM_TYPES = listOf("文件", "衣物", "日用品", "数码", "食品", "其他")
 private val CARRIERS = InboundCarrier.entries.map { it.value }
@@ -174,11 +175,12 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var addressLookup by remember { mutableStateOf<AddressLookup?>(null) }
+    var quoteLookup by remember { mutableStateOf<QuoteLookup?>(null) }
     var noMatchingAddresses by remember { mutableStateOf(false) }
-    val formActionsEnabled = !busy && addressLookup == null
+    val formActionsEnabled = !busy && addressLookup == null && quoteLookup == null
 
     fun run(work: suspend () -> Unit) {
-        if (busy || addressLookup != null) return
+        if (busy || addressLookup != null || quoteLookup != null) return
         busy = true
         error = ""
         notice = ""
@@ -232,7 +234,27 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         }
     }
 
+    val activeQuote = quoteLookup
+    LaunchedEffect(activeQuote) {
+        if (activeQuote == null) return@LaunchedEffect
+        try {
+            val api = network.retrofit.create(DApi::class.java)
+            val result = network.request { api.sendOrdersQuotePost(activeQuote.inputs) }
+            if (quoteLookup === activeQuote) {
+                quote = result
+                notice = result.estimatedFee?.let { "预计运费：$it 元，以现场核算为准" }
+                    ?: "暂无估价，请到站核价。"
+            }
+        } catch (failure: ApiFailure) {
+            if (!network.hasSession()) logout()
+            else if (quoteLookup === activeQuote) error = failure.message.orEmpty()
+        } finally {
+            if (quoteLookup === activeQuote) quoteLookup = null
+        }
+    }
+
     fun invalidateQuote() {
+        quoteLookup = null
         quote = null
         if (notice.startsWith("预计运费：") || notice.startsWith("暂无估价")) notice = ""
     }
@@ -301,23 +323,15 @@ internal fun CreateOrder(network: CubbyNetwork, logout: () -> Unit) {
         Field("预计重量（千克，可空）", estimatedWeight, { estimatedWeight = it; invalidateQuote() })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = formActionsEnabled, onClick = {
-                run {
-                    val api = network.retrofit.create(DApi::class.java)
-                    val result = network.request {
-                        api.sendOrdersQuotePost(SendQuoteRequest(
-                            carrierName = carrier.trim().ifEmpty { null },
-                            itemType = itemType.trim().ifEmpty { null },
-                            region = region.trim().ifEmpty { null },
-                            estimatedWeight = estimatedWeight.trim().ifEmpty { null },
-                        ))
-                    }
-                    quote = result
-                    notice = if (result.estimatedFee != null) {
-                        "预计运费：${result.estimatedFee} 元，以现场核算为准"
-                    } else {
-                        "暂无估价，请到站核价。"
-                    }
-                }
+                invalidateQuote()
+                error = ""
+                notice = ""
+                quoteLookup = QuoteLookup(SendQuoteRequest(
+                    carrierName = carrier.trim().ifEmpty { null },
+                    itemType = itemType.trim().ifEmpty { null },
+                    region = region.trim().ifEmpty { null },
+                    estimatedWeight = estimatedWeight.trim().ifEmpty { null },
+                ))
             }) { Text("试算运费") }
             Button(enabled = formActionsEnabled, onClick = {
                 run {
