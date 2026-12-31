@@ -18,6 +18,10 @@ cubby:
     keep-hours: 72
     remind-after-hours: 24
     carriers: [顺丰速运, 京东物流, 中通快递, 圆通速递, 韵达快递, 申通快递, 极兔速递, EMS]
+  pickup:
+    photo-directory: ${CUBBY_PICKUP_PHOTO_DIRECTORY:${user.home}/.cubby/outbound}
+  exception:
+    photo-directory: ${CUBBY_EXCEPTION_PHOTO_DIRECTORY:${user.home}/.cubby/feedback}
   station:
     name: 东区驿站
   retention:

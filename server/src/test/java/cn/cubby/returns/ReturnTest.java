@@ -173,6 +173,27 @@ class ReturnTest extends AcceptanceTest {
         assertThat(ledger.path("pendingCount").asInt()).isOne();
     }
 
+    @Test @DisplayName("TC-I01-01 TC-I01-06 Bug #83 本人详情只返回在库件当前未撤回的申请编号")
+    void pendingRefusalInParcelDetail() throws Exception {
+        String user = register(MOBILE);
+        String id = create("TEST-I083", MOBILE, true);
+        String path = "/api/me/parcels/" + id;
+        String field = "pendingRefusalRequestId";
+        assertThat(request(get(path), user, 200).path(field).isNull()).isTrue();
+
+        long first = refuse(user, id, null, 201).required("requestId").asLong();
+        assertThat(request(get(path), user, 200).required(field).asLong()).isEqualTo(first);
+        withdraw(user, id, first, null, 200);
+        assertThat(request(get(path), user, 200).path(field).isNull()).isTrue();
+
+        var second = refuse(user, id, null, 201);
+        long current = second.required("requestId").asLong();
+        assertThat(current).isNotEqualTo(first);
+        assertThat(request(get(path), user, 200).required(field).asLong()).isEqualTo(current);
+        returning(id, "EMS", 1, true, second.required("requestedTime").asText(), 200);
+        assertThat(request(get(path), user, 200).path(field).isNull()).isTrue();
+    }
+
     @Test @DisplayName("TC-I01-02 工作人员代办")
     void staffApply() throws Exception {
         String u2 = register("13800000002");

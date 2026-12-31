@@ -111,9 +111,14 @@ public class AccountLedger {
 
     public MyParcel parcel(String user, String id) {
         return db.query("""
-                SELECT p.*,ARRAY(SELECT photo_ref FROM inbound_photo WHERE parcel_id=p.parcel_id ORDER BY photo_id) refs
-                FROM parcel p WHERE parcel_id=? AND recipient_id=?
-                """, (rs,n) -> parcelRow(rs).photoRefs(Arrays.asList((String[])rs.getArray("refs").getArray())),id,user)
+                SELECT p.*,r.request_id AS pending_refusal_request_id,
+                       ARRAY(SELECT photo_ref FROM inbound_photo WHERE parcel_id=p.parcel_id ORDER BY photo_id) refs
+                FROM parcel p LEFT JOIN refusal_request r
+                  ON p.parcel_status=0 AND r.parcel_id=p.parcel_id AND r.withdrawn_time IS NULL
+                WHERE p.parcel_id=? AND p.recipient_id=?
+                """, (rs,n) -> parcelRow(rs)
+                        .pendingRefusalRequestId(rs.getObject("pending_refusal_request_id",Long.class))
+                        .photoRefs(Arrays.asList((String[])rs.getArray("refs").getArray())),id,user)
                 .stream().findFirst().orElseThrow(this::unavailable);
     }
 

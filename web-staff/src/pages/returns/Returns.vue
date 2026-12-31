@@ -324,7 +324,7 @@ onMounted(() => run(() => load()))
           <span>{{ group.rows.length }} 件</span>
           <template v-if="tab === ReturnsGetStatusEnum.Pending">
             <span class="actions">
-              <input v-model="batchTimes[group.carrier]" type="datetime-local" :aria-label="group.carrier + ' 实际交接时间'">
+              <input v-model="batchTimes[group.carrier]" type="datetime-local" step="1" :aria-label="group.carrier + ' 实际交接时间'">
               <button :disabled="busy" @click="returnGroup(group.carrier)">整批确认退回</button>
             </span>
           </template>
@@ -409,7 +409,7 @@ onMounted(() => run(() => load()))
         <p>{{ confirmRow.carrierName }} · {{ confirmRow.waybillNo }} · {{ confirmRow.pickupCode }}</p>
         <p>退件原因：{{ reasonLabel(confirmForm.reason) }} · 当前位置：{{ confirmRow.location ?? '—' }}</p>
         <form @submit.prevent="submitReturn">
-          <label>实际交接时间（签收单）<input type="datetime-local" v-model="confirmForm.time" aria-label="实际交接时间"></label>
+          <label>实际交接时间（签收单）<input type="datetime-local" step="1" v-model="confirmForm.time" aria-label="实际交接时间"></label>
           <label>承运商（须与面单一致）
             <select v-model="confirmForm.carrier" aria-label="承运商">
               <option v-for="c in carriers" :key="c">{{ c }}</option>

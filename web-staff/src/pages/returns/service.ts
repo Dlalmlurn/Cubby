@@ -50,7 +50,7 @@ export const duration = (seconds?: number | null) => {
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)
   const rest = total % 60
-  return [hours ? `${hours} 小时` : '', minutes ? `${minutes} 分` : '', rest && !hours ? `${rest} 秒` : '']
+  return [hours ? `${hours} 小时` : '', minutes ? `${minutes} 分` : '', rest ? `${rest} 秒` : '']
     .filter(Boolean).join(' ')
 }
 
@@ -77,7 +77,7 @@ export async function downloadCsv(filter: Omit<ReturnsGetRequest, 'exportCsv' | 
 export const shanghaiNow = () =>
   new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false,
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   }).format(new Date()).replace(' ', 'T')
 
 /** datetime-local 的上海时间转为带时区的契约时间。 */

@@ -6008,6 +6008,7 @@ components:
       properties:
         parcelId: {type: string}
         parcelStatus: {type: integer}
+        pendingRefusalRequestId: {type: integer, format: int64, nullable: true, description: 当前待处理拒收申请编号}
         packagingStatus: {type: integer, description: 0 完好或 1 破损}
         carrierName: {type: string}
         waybillNo: {type: string}
