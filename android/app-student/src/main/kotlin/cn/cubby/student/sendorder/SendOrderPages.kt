@@ -32,6 +32,7 @@ import cn.cubby.generated.models.SendQuote
 import cn.cubby.generated.models.SendQuoteRequest
 import cn.cubby.generated.models.SendRequest
 import cn.cubby.student.cancel.CancelOrderSection
+import cn.cubby.student.sendhandle.Payment
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,15 +52,29 @@ private suspend fun <T> draftIo(fallback: T, work: () -> T): T = try {
     fallback
 }
 
-private fun submitState(order: SendOrder): String = when (order.orderStatus.value) {
-    1 -> "已支付"
-    2 -> "已揽收"
-    3 -> "已取消"
-    4 -> "已拒收"
-    else -> when {
-        order.actualFee != null -> "待支付"
-        order.arrivalTime != null -> "已到站 · 办理中"
-        else -> "待寄出 · 到站截止 " + order.arrivalDeadline.take(16).replace('T', ' ')
+internal data class OrderProgress(
+    val label: String,
+    val hint: String? = null,
+    val paymentOrderId: String? = null,
+)
+
+internal fun SendOrder.progress(): OrderProgress = when (orderStatus) {
+    SendOrder.OrderStatus._0 -> when {
+        arrivalTime == null -> OrderProgress("待寄出 · 到站截止 " + arrivalDeadline.take(16).replace('T', ' '))
+        identityResult?.value == 0 -> OrderProgress("已到站 · 实名中止", hint = "请携带有效证件到柜台重新核验")
+        actualFee != null -> OrderProgress("待支付", paymentOrderId = orderId)
+        else -> OrderProgress("已到站 · 办理中")
+    }
+    SendOrder.OrderStatus._1 -> OrderProgress("已支付")
+    SendOrder.OrderStatus._2 -> OrderProgress("已揽收")
+    SendOrder.OrderStatus._3 -> OrderProgress("已取消")
+    SendOrder.OrderStatus._4 -> OrderProgress("已拒收")
+}
+
+@Composable
+private fun PayButton(progress: OrderProgress, onPay: (String) -> Unit) {
+    progress.paymentOrderId?.let { id ->
+        Button(onClick = { onPay(id) }) { Text("去支付") }
     }
 }
 
@@ -430,6 +445,19 @@ internal fun OrderDetail(
     var total by remember { mutableIntStateOf(0) }
     val lastPage = (total - 1).coerceAtLeast(0) / ORDER_PAGE_SIZE + 1
     var detail by remember { mutableStateOf(initialOrder?.takeIf { it.orderId == orderId }) }
+    var paymentOrderId by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openPayment(id: String) {
+        paymentOrderId = id
+        // 保留来源页和页码，返回时重新查询，避免沿用支付前的订单。
+        detail = null
+        orders = emptyList()
+    }
+    val targetId = paymentOrderId
+    if (targetId != null) {
+        Payment(network, targetId, onBack = { paymentOrderId = null }, logout = logout)
+        return
+    }
+
     var refresh by remember { mutableIntStateOf(0) }
     var error by remember(orderId, page, refresh) { mutableStateOf("") }
     var loading by remember(orderId, page, refresh) { mutableStateOf(detail == null || refresh > 0) }
@@ -486,9 +514,11 @@ internal fun OrderDetail(
     if (orderId != null) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             detail?.let { order ->
+                val progress = order.progress()
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(order.carrierName.value + " · " + order.itemType.value + " · " + submitState(order))
+                        Text(order.carrierName.value + " · " + order.itemType.value + " · " + progress.label)
+                        progress.hint?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         Text("寄件码 " + order.sendCode, style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.primary)
                         SendCodeBarcode(order.sendCode)
@@ -499,6 +529,7 @@ internal fun OrderDetail(
                         Text("下单 " + order.orderTime.take(19).replace('T', ' '))
                         Text("预计运费 " + (order.estimatedFee?.let { "$it 元" } ?: "暂无估价，请到站核价。"))
                         order.actualFee?.let { Text("核定运费 $it 元 · 实重 ${order.actualWeight.orEmpty()} 千克") }
+                        if (!loading) PayButton(progress, ::openPayment)
                         CancelOrderSection(network, order, logout) { detail = it }
                     }
                 }
@@ -508,15 +539,18 @@ internal fun OrderDetail(
     } else if (!loading && orders.isNotEmpty()) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(orders, key = { it.orderId }) { order ->
+                val progress = order.progress()
                 Card(onClick = { selectedOrderId = order.orderId }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(order.carrierName.value + " · " + order.itemType.value + " · " + submitState(order))
+                        Text(order.carrierName.value + " · " + order.itemType.value + " · " + progress.label)
                         Text("寄件码 " + order.sendCode, style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary)
                         Text("收件 " + order.receiverName + " " + order.receiverAddress)
-                        Text("预计运费 " + (order.estimatedFee?.let { "¥ $it" } ?: "现场核价"),
-                            style = MaterialTheme.typography.bodySmall)
+                        val fee = if (progress.paymentOrderId != null) "核定运费 ¥ ${order.actualFee}"
+                            else "预计运费 " + (order.estimatedFee?.let { "¥ $it" } ?: "现场核价")
+                        Text(fee, style = MaterialTheme.typography.bodySmall)
                         Text("下单 " + order.orderTime.take(19).replace('T', ' '), style = MaterialTheme.typography.bodySmall)
+                        PayButton(progress, ::openPayment)
                     }
                 }
             }
