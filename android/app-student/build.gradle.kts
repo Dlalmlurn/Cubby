@@ -23,6 +23,7 @@ android {
 dependencies {
     implementation(project(":core-network"))
     implementation(project(":core-ui"))
+    implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation(project(":core-scan"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("com.google.dagger:hilt-android:2.61")

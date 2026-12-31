@@ -1,16 +1,24 @@
 package cn.cubby.student.pickup
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cn.cubby.core.network.ApiFailure
 import cn.cubby.core.network.CubbyNetwork
+import cn.cubby.core.ui.*
 import cn.cubby.generated.models.MyParcel
 import cn.cubby.generated.models.MyPickup
 import kotlinx.coroutines.launch
@@ -24,7 +32,7 @@ private data class HistoryEntry(
 )
 
 @Composable
-internal fun History(network: CubbyNetwork, logout: () -> Unit) {
+internal fun History(network: CubbyNetwork, logout: () -> Unit, back: () -> Unit) {
     var filter by remember { mutableStateOf("全部") }
     var refresh by remember { mutableIntStateOf(0) }
     var entries by remember { mutableStateOf(emptyList<HistoryEntry>()) }
@@ -68,44 +76,55 @@ internal fun History(network: CubbyNetwork, logout: () -> Unit) {
         }
     }
 
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("取件记录", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        TextButton({ refresh++ }, enabled = !loading) { Text("刷新") }
-        TextButton(logout) { Text("退出") }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("全部", "已出库", "已退回").forEach { tab ->
-            FilterChip(selected = filter == tab, onClick = { filter = tab }, label = { Text(tab) })
+    Column(Modifier.fillMaxSize()) {
+        PageHeader("取件记录", back) {
+            RoundAction(Mark.Refresh, "刷新", !loading) { refresh++ }
         }
-    }
-    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-    when {
-        loading -> CircularProgressIndicator()
-        entries.isEmpty() -> Text(if (filter == "已退回") "暂无退回记录" else "暂无取件记录", Modifier.padding(top = 48.dp))
-        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            entries.groupBy { it.time.take(7) }.forEach { (month, records) ->
-                item(key = "month-$month") {
-                    Text(monthLabel(month), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-                }
-                items(records, key = { it.key }) { entry ->
-                    Card(Modifier.fillMaxWidth().clickable { open(entry) }) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            val pickup = entry.pickup
-                            if (pickup != null) {
-                                val parcel = pickup.parcel
-                                Text(
-                                    listOfNotNull(parcel?.carrierName, parcel?.waybillNo).joinToString(" · ")
-                                        .ifEmpty { "本人代取包裹" }
-                                )
-                                Text(
-                                    (if (pickup.confirmedLost == true) "确认丢失" else methodLabel(pickup.pickupMethod)) +
-                                        " · " + relationLabel(pickup.pickerRelation) +
-                                        " · 出库 " + readable(pickup.registerTime)
-                                )
-                            } else {
-                                val parcel = entry.parcel
-                                Text(listOfNotNull(parcel?.carrierName, parcel?.waybillNo).joinToString(" · "))
-                                Text("退回 " + readable(parcel?.returnTime) + " · " + reasonLabel(parcel?.returnReason))
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+            .background(Color(0xFFECE7E0), RoundedCornerShape(14.dp)).padding(4.dp)) {
+            listOf("全部", "已出库", "已退回").forEach { tab ->
+                val selected = tab == filter
+                Text(if (tab == "已出库") "已取" else tab, Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) Color.White else Color.Transparent).clickable { filter = tab }
+                    .padding(vertical = 9.dp), color = if (selected) Ink else Secondary, fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
+            }
+        }
+        if (error.isNotEmpty()) Caption(error, Modifier.padding(horizontal = 20.dp), Tone.Rose.text)
+        when {
+            loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            entries.isEmpty() -> Caption(if (filter == "已退回") "暂无退回记录" else "暂无取件记录", Modifier.padding(24.dp))
+            else -> LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                entries.groupBy { it.time.take(7) }.forEach { (month, records) ->
+                    item(key = "month-$month") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(monthLabel(month), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            Caption("${records.size} 件")
+                        }
+                    }
+                    items(records, key = { it.key }) { entry ->
+                        val pickup = entry.pickup
+                        val p = pickup?.parcel ?: entry.parcel
+                        val (status, tone) = when {
+                            pickup == null -> (reasonLabel(p?.returnReason) + "退回") to Tone.Rose
+                            pickup.confirmedLost == true -> "确认丢失" to Tone.Rose
+                            pickup.pickupMethod == 3 -> "工作人员补登" to Tone.Sun
+                            pickup.pickerRelation == 1 -> "非本人代取" to Tone.Sky
+                            else -> relationLabel(pickup.pickerRelation) to Tone.Mute
+                        }
+                        Panel(onClick = { open(entry) }) {
+                            Row(Modifier.padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CarrierLogo(p?.carrierName.orEmpty(), small = true)
+                                Column(Modifier.weight(1f)) {
+                                    Text(p?.carrierName ?: "本人代取包裹", fontWeight = FontWeight.Medium)
+                                    Caption(p?.pickupCode ?: p?.waybillNo ?: methodLabel(pickup?.pickupMethod))
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(status, color = tone.text, fontSize = 14.sp)
+                                    Caption(readable(entry.time).drop(5))
+                                }
                             }
                         }
                     }
