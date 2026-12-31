@@ -94,9 +94,13 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
                 val receipt = response.body() ?: throw ApiFailure("EMPTY", "服务返回空结果")
                 message = if (response.code() == 201) "拒收申请已提交，工作人员将尽快处理"
                 else "已受理拒收申请，请查看原申请！"
-                selected = parcel.copy(pendingRefusalRequestId = receipt.requestId)
                 refresh++
-                reload(parcel.parcelId)
+                try {
+                    reload(parcel.parcelId)
+                } catch (e: ApiFailure) {
+                    selected = parcel.copy(pendingRefusalRequestId = receipt.requestId)
+                    fail(e)
+                }
             } catch (e: ApiFailure) {
                 fail(e)
             } catch (e: IOException) {
@@ -120,9 +124,13 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
                 }
                 message = "拒收申请已撤回：" + withdrawStatus(result.status.value) + "，位置：" + result.location +
                     (result.pickupCode?.let { "，取件码：" + it } ?: "")
-                selected = parcel.copy(pendingRefusalRequestId = null)
                 refresh++
-                reload(parcel.parcelId)
+                try {
+                    reload(parcel.parcelId)
+                } catch (e: ApiFailure) {
+                    selected = parcel.copy(pendingRefusalRequestId = null)
+                    fail(e)
+                }
             } catch (e: ApiFailure) {
                 fail(e)
             } catch (e: IOException) {
