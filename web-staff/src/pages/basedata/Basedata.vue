@@ -349,18 +349,5 @@ onMounted(() => run(async () => {
 </template>
 
 <style scoped>
-fieldset { border: 0; padding: 0; min-width: 0 }
-section { background: white; padding: 24px; border: 1px solid #dfe9e6; border-radius: 12px; margin: 20px 0; overflow: auto }
-h2 { font-size: 18px; margin: 0 0 14px }
-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 0 }
-input, select, button { padding: 9px 14px; border-radius: 6px; border: 1px solid #cddcd9; font: inherit }
-button { background: #155e52; color: white; cursor: pointer; border: 0 }
-button:disabled { opacity: .45; cursor: default }
-.light { background: #edf6f3; color: #155e52 }
-.danger { background: #a63524 }
-[role=alert] { color: #a63524 }
-table { width: 100%; text-align: left; margin-top: 16px; border-collapse: collapse; font-size: 14px }
-td, th { padding: 12px; border-bottom: 1px solid #e6eeeb }
-th { background: #f6f9f8 }
-td button { margin-right: 6px }
+td button { margin: 3px 6px 3px 0; }
 </style>

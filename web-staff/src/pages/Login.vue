@@ -40,11 +40,18 @@ async function submit() {
 </template>
 
 <style scoped>
-form { margin: 10vh auto; max-width: 360px; padding: 36px; border: 1px solid #dfe9e6; border-radius: 16px; background: white; }
-p { color: #576f6a; margin: 8px 0 28px; }
-label { display: block; font-size: 14px; margin-bottom: 18px; }
-input, button { box-sizing: border-box; width: 100%; margin-top: 8px; padding: 12px; border-radius: 8px; border: 1px solid #b2c9c4; font: inherit; }
-button { background: #155e52; color: white; cursor: pointer; }
-button:disabled { opacity: .65; }
-[role=alert] { color: #aa3826; font-size: 14px; }
+form {
+  display: grid;
+  gap: 16px;
+  margin: 10vh auto;
+  max-width: 360px;
+  padding: 36px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-card);
+}
+p { color: var(--ink-secondary); margin: 0 0 8px; }
+label { display: grid; gap: 8px; }
+input, button { padding: 12px; }
+[role=alert] { font-size: var(--font-small); }
 </style>

@@ -20,17 +20,23 @@ import { pages, templates } from './routes'
 </template>
 
 <style>
-body { margin: 0; color: #172f32; font-family: system-ui, sans-serif; }
-#app { display: grid; grid-template-columns: 236px 1fr; min-height: 100dvh; }
-aside { padding: 20px 14px; border-right: 1px solid #dfe9e6; }
-header { padding: 0 14px 24px; font-size: 14px; }
-strong { color: #155e52; font-size: 24px; margin-right: 6px; }
-.group { color: #576f6a; font-size: 13px; margin: 24px 20px 8px; }
-aside .el-menu { border: 0; --el-menu-item-height: 46px; --el-menu-hover-bg-color: #f4f8f7; }
-.el-menu-item { border-radius: 8px; }
-aside .el-menu-item.is-active { color: #155e52; background: #e1f3ed; font-weight: 600; }
-main { padding: 40px; background: #f6f9f8; }
-h1 { font-size: 26px; margin: 0; }
+#app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100dvh; }
+aside { padding: 20px 14px; background: var(--bg-card); border-right: 1px solid var(--border-subtle); }
+aside header { padding: 0 14px 24px; font-size: 15px; }
+aside strong { color: var(--accent); font-size: 24px; margin-right: 6px; }
+aside .group { color: var(--ink-muted); font-size: var(--font-small); margin: 24px 20px 8px; }
+aside .el-menu {
+  border: 0;
+  --el-menu-item-height: 46px;
+  --el-menu-item-font-size: 1rem;
+  --el-menu-text-color: var(--ink-primary);
+  --el-menu-active-color: var(--accent-ink);
+  --el-menu-hover-text-color: var(--accent-ink);
+  --el-menu-hover-bg-color: var(--bg-subtle);
+}
+aside .el-menu-item { border-radius: 8px; }
+aside .el-menu-item.is-active { color: var(--accent-ink); background: var(--accent-tint); font-weight: 600; }
+main { padding: clamp(16px, 2vw, 36px); background: var(--bg-canvas); }
 @media print {
   aside { display: none; }
   #app { display: block; }
