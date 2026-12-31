@@ -29,7 +29,7 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
     var total by remember { mutableIntStateOf(0) }
     var parcels by remember { mutableStateOf(emptyList<MyParcel>()) }
     var selected by remember { mutableStateOf<MyParcel?>(null) }
-    var requestId by remember { mutableStateOf<Long?>(null) }
+    var opening by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var submitting by remember { mutableStateOf(false) }
@@ -54,20 +54,23 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
         }
     }
 
-    fun reload(parcelId: String) {
-        scope.launch {
-            try {
-                selected = network.request { network.accounts.meParcelsParcelIdGet(parcelId) }
-            } catch (e: ApiFailure) {
-                fail(e)
-            }
-        }
+    suspend fun reload(parcelId: String) {
+        selected = network.request { network.accounts.meParcelsParcelIdGet(parcelId) }
     }
 
     fun open(parcel: MyParcel) {
+        if (opening) return
+        opening = true
         message = ""
-        requestId = null
-        reload(parcel.parcelId)
+        scope.launch {
+            try {
+                reload(parcel.parcelId)
+            } catch (e: ApiFailure) {
+                fail(e)
+            } finally {
+                opening = false
+            }
+        }
     }
 
     fun applyRefusal(parcel: MyParcel) {
@@ -91,9 +94,13 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
                 val receipt = response.body() ?: throw ApiFailure("EMPTY", "服务返回空结果")
                 message = if (response.code() == 201) "拒收申请已提交，工作人员将尽快处理"
                 else "已受理拒收申请，请查看原申请！"
-                requestId = receipt.requestId
-                selected = network.request { network.accounts.meParcelsParcelIdGet(parcel.parcelId) }
                 refresh++
+                try {
+                    reload(parcel.parcelId)
+                } catch (e: ApiFailure) {
+                    selected = parcel.copy(pendingRefusalRequestId = receipt.requestId)
+                    fail(e)
+                }
             } catch (e: ApiFailure) {
                 fail(e)
             } catch (e: IOException) {
@@ -105,21 +112,25 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
     }
 
     fun withdraw(parcel: MyParcel) {
-        val id = requestId ?: return
+        val action = parcel.refusalAction() as? RefusalAction.Withdraw ?: return
         if (submitting) return
         submitting = true
         scope.launch {
             try {
                 val result = network.request {
                     api.parcelsParcelIdRefusalWithdrawalPost(
-                        parcel.parcelId, WithdrawalInput(confirmed = true, requestId = id),
+                        parcel.parcelId, WithdrawalInput(confirmed = true, requestId = action.requestId),
                     )
                 }
                 message = "拒收申请已撤回：" + withdrawStatus(result.status.value) + "，位置：" + result.location +
                     (result.pickupCode?.let { "，取件码：" + it } ?: "")
-                requestId = null
-                selected = network.request { network.accounts.meParcelsParcelIdGet(parcel.parcelId) }
                 refresh++
+                try {
+                    reload(parcel.parcelId)
+                } catch (e: ApiFailure) {
+                    selected = parcel.copy(pendingRefusalRequestId = null)
+                    fail(e)
+                }
             } catch (e: ApiFailure) {
                 fail(e)
             } catch (e: IOException) {
@@ -146,7 +157,7 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
             }
         }
         when {
-            loading -> CircularProgressIndicator()
+            loading || opening -> CircularProgressIndicator()
             parcels.isEmpty() -> Text("暂无包裹", Modifier.padding(top = 48.dp))
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(parcels, key = { it.parcelId }) { parcel ->
@@ -178,8 +189,7 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
                             style = MaterialTheme.typography.titleMedium)
                         Text(current.pickupCode ?: current.parcelId, style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.primary)
-                        Text("状态：" + parcelStatusLabel(current.parcelStatus) +
-                            " · 当前位置：" + (current.currentLocation ?: "待上架"))
+                        Text(parcelStatusSummary(current.parcelStatus, current.currentLocation))
                         Text("入库时间：" + readable(current.inboundTime))
                         Text("保管截止：" + readable(current.expireTime))
                         Text("外包装：" + (if (current.packagingStatus == 1) "破损" else "完好") +
@@ -192,16 +202,18 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
                 }
             }
             item {
-                when {
-                    current.parcelStatus != 0 -> Text(
-                        if (current.parcelStatus == 2) "包裹已出库，无法申请拒收。" else "包裹已退回，无法申请拒收。"
-                    )
-                    current.currentLocation == null -> Text("包裹尚未上架，请联系工作人员代办拒收。")
-                    requestId == null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (current.refusalAction()) {
+                    RefusalAction.Unavailable -> Text(when (current.parcelStatus) {
+                        2 -> "包裹已出库，无法申请拒收。"
+                        3 -> "包裹已退回，无法申请拒收。"
+                        else -> "当前状态无法申请拒收。"
+                    })
+                    RefusalAction.StaffOnly -> Text("包裹尚未上架，请联系工作人员代办拒收。")
+                    RefusalAction.Apply -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("已上架在库的包裹可从本人账户申请拒收；受理后待交接，交接前可撤回。")
                         Button({ confirmRefusal = true }, enabled = !submitting) { Text("申请拒收") }
                     }
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    is RefusalAction.Withdraw -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("已受理拒收申请，交接前可撤回；撤回不改变占用，已超期的按超期办理。")
                         OutlinedButton({ confirmWithdraw = true }, enabled = !submitting) { Text("撤回拒收") }
                     }
@@ -231,6 +243,24 @@ internal fun ParcelDetail(network: CubbyNetwork, logout: () -> Unit) {
             dismissButton = { TextButton({ confirmWithdraw = false }) { Text("取消") } },
         )
     }
+}
+
+internal sealed interface RefusalAction {
+    data object Unavailable : RefusalAction
+    data object StaffOnly : RefusalAction
+    data object Apply : RefusalAction
+    data class Withdraw(val requestId: Long) : RefusalAction
+}
+
+internal fun MyParcel.refusalAction(): RefusalAction = when {
+    parcelStatus != 0 -> RefusalAction.Unavailable
+    currentLocation == null -> RefusalAction.StaffOnly
+    else -> pendingRefusalRequestId?.let { RefusalAction.Withdraw(it) } ?: RefusalAction.Apply
+}
+
+internal fun parcelStatusSummary(parcelStatus: Int?, currentLocation: String?): String {
+    val status = "状态：" + parcelStatusLabel(parcelStatus)
+    return if (parcelStatus == 0) "$status · 当前位置：${currentLocation ?: "待上架"}" else status
 }
 
 private fun parcelStatusLabel(status: Int?) = when (status) {
