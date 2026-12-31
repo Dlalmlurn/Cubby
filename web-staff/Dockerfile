@@ -13,5 +13,5 @@ COPY --from=client /src/web-staff/src/generated src/generated
 RUN npm --ignore-scripts run build
 
 FROM nginx:1.30.2-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY web-staff/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
